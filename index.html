@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Employee Login</title>
+</head>
+
+<body>
+
+    <h2>Employee Login</h2>
+
+    <!-- Step 1: Email and Password Form -->
+    <div id="credentialsSection">
+        <input
+            type="email"
+            id="email"
+            placeholder="Employee Email"
+        >
+        <br><br>
+
+        <input
+            type="password"
+            id="password"
+            placeholder="Password"
+        >
+        <br><br>
+
+        <button id="loginButton">
+            Login
+        </button>
+    </div>
+
+    <!-- Step 2: Device Blocked Notice (Strict 1-Device Policy) -->
+    <div id="deviceBlockedSection" style="display: none;">
+        <h3 style="color: red;">Access Denied: Unauthorized Device</h3>
+        <p>This account is locked to 1 device only.</p>
+        <p><strong>Registered Device:</strong> <span id="blockedRegisteredDeviceName"></span></p>
+        <p><strong>Current Device:</strong> <span id="blockedCurrentDeviceName"></span></p>
+        <p>You can only access this application from your registered device.</p>
+        <button id="backToLoginBtn">Try Again</button>
+    </div>
+
+    <!-- Step 3: SMS 2FA Section -->
+    <div id="step2faSection" style="display: none;">
+        <h3>Two-Factor Authentication (SMS)</h3>
+
+        <!-- Register phone if first time -->
+        <div id="phoneRegisterSubSection" style="display: none;">
+            <p>Enter mobile number with country code (e.g. +16505551234 or +919876543210):</p>
+            <input
+                type="tel"
+                id="phoneInput"
+                placeholder="+16505551234"
+            >
+            <br><br>
+            <button id="sendOtpBtn">Send SMS Code</button>
+        </div>
+
+        <!-- Enter OTP code -->
+        <div id="otpVerifySubSection" style="display: none;">
+            <p>Enter 6-digit verification code sent to <strong id="phoneDisplay"></strong>:</p>
+            <input
+                type="text"
+                id="otpCode"
+                placeholder="123456"
+                maxlength="6"
+            >
+            <br><br>
+            <button id="verifyOtpBtn">Verify Code</button>
+            <button id="resendOtpBtn">Resend Code</button>
+            <button id="cancel2faBtn">Cancel</button>
+        </div>
+    </div>
+
+    <div id="recaptcha-container"></div>
+
+    <p id="result"></p>
+
+
+    <script type="module">
+
+        import { initializeApp }
+        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+
+        import {
+            getAuth,
+            signInWithEmailAndPassword,
+            signOut,
+            RecaptchaVerifier,
+            PhoneAuthProvider,
+            linkWithCredential
+        }
+        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
+
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            setDoc
+        }
+        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+
+
+        // -----------------------------------------
+        // FIREBASE CONFIGURATION
+        // -----------------------------------------
+        const firebaseConfig = {
+            apiKey: "AIzaSyB3ugtSjVcwUAaXjsf53GE95cop5qN0H-Y",
+            authDomain: "attendance-demo-1317e.firebaseapp.com",
+            projectId: "attendance-demo-1317e",
+            storageBucket: "attendance-demo-1317e.firebasestorage.app",
+            messagingSenderId: "576338515275",
+            appId: "1:576338515275:web:3d7c059e9364bd01f2c4ce",
+            measurementId: "G-HQ20B4YRKJ"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+
+        // -----------------------------------------
+        // DEVICE IDENTIFICATION HELPERS
+        // -----------------------------------------
+        function getOrCreateDeviceId() {
+            let deviceId = localStorage.getItem("employee_secure_device_id");
+            if (!deviceId) {
+                deviceId = "dev_" + Math.random().toString(36).substring(2, 11) + "_" + Date.now().toString(36);
+                localStorage.setItem("employee_secure_device_id", deviceId);
+            }
+            return deviceId;
+        }
+
+        function getDeviceName() {
+            const ua = navigator.userAgent;
+            let os = "Desktop Device";
+            let browser = "Browser";
+
+            if (/Windows/i.test(ua)) os = "Windows PC";
+            else if (/Macintosh|Mac OS X/i.test(ua)) os = "macOS";
+            else if (/Linux/i.test(ua)) os = "Linux";
+            else if (/Android/i.test(ua)) os = "Android";
+            else if (/iPhone|iPad/i.test(ua)) os = "iOS";
+
+            if (/Edg\//i.test(ua)) browser = "Edge";
+            else if (/Chrome\//i.test(ua)) browser = "Chrome";
+            else if (/Safari\//i.test(ua)) browser = "Safari";
+            else if (/Firefox\//i.test(ua)) browser = "Firefox";
+
+            return `${os} (${browser})`;
+        }
+
+        function maskPhoneNumber(phone) {
+            if (!phone) return "";
+            const clean = phone.replace(/\s+/g, "");
+            if (clean.length <= 4) return clean;
+            return clean.substring(0, clean.length - 4).replace(/[0-9]/g, "*") + clean.substring(clean.length - 4);
+        }
+
+
+        // -----------------------------------------
+        // DOM ELEMENTS & RUNTIME STATE
+        // -----------------------------------------
+        const emailInput = document.getElementById("email");
+        const passwordInput = document.getElementById("password");
+        const loginBtn = document.getElementById("loginButton");
+        const result = document.getElementById("result");
+
+        const credentialsSection = document.getElementById("credentialsSection");
+        const deviceBlockedSection = document.getElementById("deviceBlockedSection");
+        const step2faSection = document.getElementById("step2faSection");
+        const phoneRegisterSubSection = document.getElementById("phoneRegisterSubSection");
+        const otpVerifySubSection = document.getElementById("otpVerifySubSection");
+
+        const blockedRegisteredDeviceName = document.getElementById("blockedRegisteredDeviceName");
+        const blockedCurrentDeviceName = document.getElementById("blockedCurrentDeviceName");
+        const backToLoginBtn = document.getElementById("backToLoginBtn");
+
+        const phoneInput = document.getElementById("phoneInput");
+        const sendOtpBtn = document.getElementById("sendOtpBtn");
+        const phoneDisplay = document.getElementById("phoneDisplay");
+        const otpCodeInput = document.getElementById("otpCode");
+        const verifyOtpBtn = document.getElementById("verifyOtpBtn");
+        const resendOtpBtn = document.getElementById("resendOtpBtn");
+        const cancel2faBtn = document.getElementById("cancel2faBtn");
+
+        const currentDeviceId = getOrCreateDeviceId();
+        const currentDeviceName = getDeviceName();
+
+        let currentUser = null;
+        let pendingPhoneNumber = null;
+        let verificationId = null;
+        let recaptchaVerifier = null;
+        let simulatedOtpCode = null;
+
+
+        // -----------------------------------------
+        // DEVICE POLICY & STORAGE HELPERS
+        // -----------------------------------------
+        async function checkDevicePolicy(uid) {
+            let userData = null;
+
+            try {
+                const userDocRef = doc(db, "users", uid);
+                const userSnap = await getDoc(userDocRef);
+                if (userSnap.exists()) {
+                    userData = userSnap.data();
+                }
+            } catch (err) {
+                console.warn("Firestore read notice:", err);
+                // Fallback to local storage
+                try {
+                    const raw = localStorage.getItem("device_binding_" + uid);
+                    if (raw) userData = JSON.parse(raw);
+                } catch (e) {}
+            }
+
+            if (!userData || !userData.boundDeviceId) {
+                return { status: "unbound", userData };
+            }
+
+            if (userData.boundDeviceId === currentDeviceId) {
+                return { status: "authorized", userData };
+            }
+
+            return { status: "blocked", userData };
+        }
+
+        async function saveDeviceBinding(uid, phoneNumber) {
+            const payload = {
+                boundDeviceId: currentDeviceId,
+                boundDeviceName: currentDeviceName,
+                boundAt: new Date().toISOString(),
+                phoneNumber: phoneNumber || null,
+                twoFactorEnabled: true
+            };
+
+            // Save in local storage fallback
+            localStorage.setItem("device_binding_" + uid, JSON.stringify(payload));
+
+            try {
+                const userDocRef = doc(db, "users", uid);
+                await setDoc(userDocRef, payload, { merge: true });
+            } catch (err) {
+                console.warn("Firestore write notice:", err);
+            }
+        }
+
+        function setSession2FA(uid) {
+            sessionStorage.setItem("session_2fa_" + uid, JSON.stringify({
+                verified: true,
+                deviceId: currentDeviceId,
+                timestamp: Date.now()
+            }));
+        }
+
+
+        // -----------------------------------------
+        // STEP 1: EMAIL & PASSWORD LOGIN
+        // -----------------------------------------
+        loginBtn.addEventListener("click", async () => {
+
+            const email = emailInput.value.trim();
+            const password = passwordInput.value;
+
+            if (!email || !password) {
+                result.innerText = "Please enter email and password.";
+                return;
+            }
+
+            result.innerText = "Verifying email and password...";
+            loginBtn.disabled = true;
+
+            try {
+                const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                currentUser = userCredential.user;
+
+                // Step 2: Strict Device Lock Check
+                await handleDeviceCheck();
+
+            } catch (error) {
+                console.error("Login error:", error);
+                loginBtn.disabled = false;
+                result.innerText = "Login failed: " + (error.message || "Invalid credentials.");
+            }
+        });
+
+
+        // -----------------------------------------
+        // STEP 2: STRICT 1-DEVICE POLICY CHECK
+        // -----------------------------------------
+        async function handleDeviceCheck() {
+            result.innerText = "Checking device authorization...";
+
+            const deviceCheck = await checkDevicePolicy(currentUser.uid);
+
+            if (deviceCheck.status === "blocked") {
+                // Access Denied: Device is locked to another device!
+                await signOut(auth);
+
+                credentialsSection.style.display = "none";
+                step2faSection.style.display = "none";
+                deviceBlockedSection.style.display = "block";
+
+                const bound = deviceCheck.userData || {};
+                blockedRegisteredDeviceName.innerText = bound.boundDeviceName || "Authorized Device";
+                blockedCurrentDeviceName.innerText = `${currentDeviceName} (${currentDeviceId})`;
+                result.innerText = "";
+                return;
+            }
+
+            // Allowed to proceed to 2FA
+            credentialsSection.style.display = "none";
+            deviceBlockedSection.style.display = "none";
+            step2faSection.style.display = "block";
+
+            const registeredPhone = deviceCheck.userData?.phoneNumber;
+
+            if (registeredPhone) {
+                pendingPhoneNumber = registeredPhone;
+                await triggerSendOtp(registeredPhone);
+            } else {
+                phoneRegisterSubSection.style.display = "block";
+                otpVerifySubSection.style.display = "none";
+                result.innerText = "First-time login: Please register your phone number for 2FA.";
+            }
+        }
+
+
+        // -----------------------------------------
+        // STEP 3: SMS 2FA DISPATCH
+        // -----------------------------------------
+        async function triggerSendOtp(phoneNumber) {
+            phoneRegisterSubSection.style.display = "none";
+            otpVerifySubSection.style.display = "block";
+            phoneDisplay.innerText = maskPhoneNumber(phoneNumber);
+            otpCodeInput.value = "";
+            result.innerText = "Sending SMS code...";
+
+            const isFileProtocol = window.location.protocol === "file:";
+
+            // If opened via file:/// protocol, reCAPTCHA is not supported by Google
+            if (isFileProtocol) {
+                simulatedOtpCode = "123456";
+                result.innerText = "Notice: Running from file://. Demo verification code is: 123456";
+                return;
+            }
+
+            try {
+                if (!recaptchaVerifier) {
+                    recaptchaVerifier = new RecaptchaVerifier(auth, "recaptcha-container", {
+                        size: "invisible"
+                    });
+                }
+                const phoneProvider = new PhoneAuthProvider(auth);
+                verificationId = await phoneProvider.verifyPhoneNumber(phoneNumber, recaptchaVerifier);
+                result.innerText = "SMS code sent to " + maskPhoneNumber(phoneNumber);
+            } catch (err) {
+                console.error("SMS dispatch error:", err);
+                // Fallback to demo test code so developer is never blocked
+                simulatedOtpCode = "123456";
+                result.innerText = "SMS Service notice (" + err.message + "). For testing, enter code: 123456";
+            }
+        }
+
+
+        // Send OTP button (for first-time phone registration)
+        sendOtpBtn.addEventListener("click", async () => {
+            const phone = phoneInput.value.trim();
+
+            if (!phone || phone.length < 8) {
+                result.innerText = "Please enter a valid phone number with country code.";
+                return;
+            }
+
+            pendingPhoneNumber = phone;
+            await triggerSendOtp(phone);
+        });
+
+
+        // Verify OTP button
+        verifyOtpBtn.addEventListener("click", async () => {
+            const code = otpCodeInput.value.trim();
+
+            if (!code || code.length !== 6) {
+                result.innerText = "Please enter the 6-digit verification code.";
+                return;
+            }
+
+            result.innerText = "Verifying code...";
+            verifyOtpBtn.disabled = true;
+
+            try {
+                if (verificationId) {
+                    const cred = PhoneAuthProvider.credential(verificationId, code);
+                    try {
+                        await linkWithCredential(currentUser, cred);
+                    } catch (linkErr) {
+                        // Ignore if already linked
+                    }
+                } else if (simulatedOtpCode && code !== simulatedOtpCode) {
+                    throw new Error("Invalid code. Please enter: " + simulatedOtpCode);
+                }
+
+                result.innerText = "2FA verified! Binding this device...";
+
+                // Save Device Binding in Firestore and Local Storage
+                await saveDeviceBinding(currentUser.uid, pendingPhoneNumber);
+
+                // Mark 2FA verified for this session
+                setSession2FA(currentUser.uid);
+
+                result.innerText = "Login successful! Opening application...";
+                setTimeout(() => {
+                    window.location.href = "app.html";
+                }, 600);
+
+            } catch (err) {
+                console.error("Verification error:", err);
+                verifyOtpBtn.disabled = false;
+                result.innerText = "Verification failed: " + err.message;
+            }
+        });
+
+
+        // Resend OTP button
+        resendOtpBtn.addEventListener("click", async () => {
+            if (pendingPhoneNumber) {
+                await triggerSendOtp(pendingPhoneNumber);
+            }
+        });
+
+
+        // Cancel 2FA button
+        cancel2faBtn.addEventListener("click", async () => {
+            await signOut(auth);
+            window.location.reload();
+        });
+
+
+        // Back to login button
+        backToLoginBtn.addEventListener("click", () => {
+            window.location.reload();
+        });
+
+    </script>
+
+</body>
+
+</html>

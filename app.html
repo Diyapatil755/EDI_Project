@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Employee Application</title>
+</head>
+
+<body>
+
+    <h1>Employee Application</h1>
+
+    <p id="welcome">Loading...</p>
+
+    <hr>
+
+    <h3>Security &amp; Device Status</h3>
+    <p><strong>Device Lock Status:</strong> <span id="deviceStatus">Authorized</span></p>
+    <p><strong>Bound Device:</strong> <span id="boundDeviceName">Detecting...</span></p>
+    <p><strong>Device ID:</strong> <span id="boundDeviceId">dev_...</span></p>
+    <p><strong>2FA Status:</strong> <span id="twoFactorStatus">SMS 2FA Verified</span></p>
+    <p><strong>Registered Phone:</strong> <span id="registeredPhone">Loading...</span></p>
+
+    <br>
+    <button id="unbindButton">
+        Unbind / Reset Current Device
+    </button>
+
+    <br><br>
+    <button id="logoutButton">
+        Logout
+    </button>
+
+    <p id="alertMsg" style="color: red;"></p>
+
+
+    <script type="module">
+
+        import { initializeApp }
+        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+
+        import {
+            getAuth,
+            onAuthStateChanged,
+            signOut
+        }
+        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
+
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            updateDoc,
+            onSnapshot
+        }
+        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+
+
+        // -----------------------------------------
+        // FIREBASE CONFIGURATION
+        // -----------------------------------------
+        const firebaseConfig = {
+            apiKey: "AIzaSyB3ugtSjVcwUAaXjsf53GE95cop5qN0H-Y",
+            authDomain: "attendance-demo-1317e.firebaseapp.com",
+            projectId: "attendance-demo-1317e",
+            storageBucket: "attendance-demo-1317e.firebasestorage.app",
+            messagingSenderId: "576338515275",
+            appId: "1:576338515275:web:3d7c059e9364bd01f2c4ce",
+            measurementId: "G-HQ20B4YRKJ"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+
+        // -----------------------------------------
+        // DEVICE IDENTIFICATION HELPERS
+        // -----------------------------------------
+        function getOrCreateDeviceId() {
+            let deviceId = localStorage.getItem("employee_secure_device_id");
+            if (!deviceId) {
+                deviceId = "dev_" + Math.random().toString(36).substring(2, 11) + "_" + Date.now().toString(36);
+                localStorage.setItem("employee_secure_device_id", deviceId);
+            }
+            return deviceId;
+        }
+
+        function getDeviceName() {
+            const ua = navigator.userAgent;
+            let os = "Desktop Device";
+            let browser = "Browser";
+
+            if (/Windows/i.test(ua)) os = "Windows PC";
+            else if (/Macintosh|Mac OS X/i.test(ua)) os = "macOS";
+            else if (/Linux/i.test(ua)) os = "Linux";
+            else if (/Android/i.test(ua)) os = "Android";
+            else if (/iPhone|iPad/i.test(ua)) os = "iOS";
+
+            if (/Edg\//i.test(ua)) browser = "Edge";
+            else if (/Chrome\//i.test(ua)) browser = "Chrome";
+            else if (/Safari\//i.test(ua)) browser = "Safari";
+            else if (/Firefox\//i.test(ua)) browser = "Firefox";
+
+            return `${os} (${browser})`;
+        }
+
+        function isSession2FAVerified(uid) {
+            try {
+                const raw = sessionStorage.getItem("session_2fa_" + uid);
+                if (!raw) return false;
+                const data = JSON.parse(raw);
+                return data.verified === true && data.deviceId === getOrCreateDeviceId();
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function clearSession2FA(uid) {
+            if (uid) sessionStorage.removeItem("session_2fa_" + uid);
+        }
+
+        function maskPhoneNumber(phone) {
+            if (!phone) return "Not Configured";
+            const clean = phone.replace(/\s+/g, "");
+            if (clean.length <= 4) return clean;
+            return clean.substring(0, clean.length - 4).replace(/[0-9]/g, "*") + clean.substring(clean.length - 4);
+        }
+
+
+        // DOM Elements
+        const welcome = document.getElementById("welcome");
+        const deviceStatus = document.getElementById("deviceStatus");
+        const boundDeviceName = document.getElementById("boundDeviceName");
+        const boundDeviceId = document.getElementById("boundDeviceId");
+        const twoFactorStatus = document.getElementById("twoFactorStatus");
+        const registeredPhone = document.getElementById("registeredPhone");
+        const unbindButton = document.getElementById("unbindButton");
+        const logoutButton = document.getElementById("logoutButton");
+        const alertMsg = document.getElementById("alertMsg");
+
+        const currentDeviceId = getOrCreateDeviceId();
+        const currentDeviceName = getDeviceName();
+
+        let activeUser = null;
+        let unsubscribeFirestore = null;
+
+
+        // -----------------------------------------
+        // CHECK AUTHENTICATION & 2FA
+        // -----------------------------------------
+        onAuthStateChanged(auth, async (user) => {
+
+            if (!user) {
+                // Not authenticated -> go to login
+                window.location.href = "index.html";
+                return;
+            }
+
+            activeUser = user;
+
+            // Security Gate: Check 2FA Session Verification
+            if (!isSession2FAVerified(user.uid)) {
+                alert("Two-Factor Authentication required. Redirecting to login...");
+                await signOut(auth);
+                window.location.href = "index.html";
+                return;
+            }
+
+            welcome.innerText = "Welcome, " + user.email;
+
+            // Read device info
+            boundDeviceName.innerText = currentDeviceName;
+            boundDeviceId.innerText = currentDeviceId;
+
+            // Listen to device binding changes in Firestore
+            listenToDeviceBinding(user.uid);
+        });
+
+
+        // -----------------------------------------
+        // REAL-TIME 1-DEVICE POLICY LISTENER
+        // -----------------------------------------
+        function listenToDeviceBinding(uid) {
+            try {
+                const userDocRef = doc(db, "users", uid);
+
+                unsubscribeFirestore = onSnapshot(userDocRef, (docSnap) => {
+                    if (!docSnap.exists()) return;
+
+                    const data = docSnap.data();
+
+                    if (data.boundDeviceName) boundDeviceName.innerText = data.boundDeviceName;
+                    if (data.boundDeviceId) boundDeviceId.innerText = data.boundDeviceId;
+                    if (data.phoneNumber) registeredPhone.innerText = maskPhoneNumber(data.phoneNumber);
+
+                    // If device was unbound or transferred to another device
+                    if (data.boundDeviceId && data.boundDeviceId !== currentDeviceId) {
+                        alertMsg.innerText = "This account was accessed from another device. Logging out...";
+                        setTimeout(async () => {
+                            clearSession2FA(uid);
+                            await signOut(auth);
+                            window.location.href = "index.html";
+                        }, 1500);
+                    }
+                }, (err) => {
+                    console.warn("Firestore snapshot notice:", err);
+                });
+
+            } catch (err) {
+                console.warn(err);
+            }
+        }
+
+
+        // -----------------------------------------
+        // UNBIND DEVICE (ENABLES LOGGING IN FROM NEW DEVICE)
+        // -----------------------------------------
+        unbindButton.addEventListener("click", async () => {
+            if (!confirm("Are you sure you want to unbind this device? You will be logged out and can log in from a new device.")) {
+                return;
+            }
+
+            try {
+                unbindButton.disabled = true;
+                unbindButton.innerText = "Unbinding...";
+
+                // Remove from local storage
+                localStorage.removeItem("device_binding_" + activeUser.uid);
+
+                // Remove from Firestore
+                try {
+                    const userDocRef = doc(db, "users", activeUser.uid);
+                    await updateDoc(userDocRef, {
+                        boundDeviceId: null,
+                        boundDeviceName: null,
+                        boundAt: null
+                    });
+                } catch (e) {
+                    console.warn(e);
+                }
+
+                clearSession2FA(activeUser.uid);
+                await signOut(auth);
+                window.location.href = "index.html";
+
+            } catch (err) {
+                console.error(err);
+                alertMsg.innerText = "Error unbinding device: " + err.message;
+                unbindButton.disabled = false;
+                unbindButton.innerText = "Unbind / Reset Current Device";
+            }
+        });
+
+
+        // -----------------------------------------
+        // LOGOUT
+        // -----------------------------------------
+        logoutButton.addEventListener("click", async () => {
+            try {
+                if (unsubscribeFirestore) unsubscribeFirestore();
+                clearSession2FA(activeUser ? activeUser.uid : null);
+                await signOut(auth);
+                window.location.href = "index.html";
+            } catch (error) {
+                console.error("Logout error:", error);
+            }
+        });
+
+    </script>
+
+</body>
+
+</html>
