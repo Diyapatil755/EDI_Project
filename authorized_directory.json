@@ -1,0 +1,40 @@
+{
+  "maxCapacity": 3,
+  "organization": "VIT Pune Labs",
+  "database": "attendance-demo-1317e",
+  "employees": [
+    {
+      "employeeId": "1251080283",
+      "email": "miheer.1251080283@vit.edu",
+      "fullName": "Miheer",
+      "department": "IoT & Embedded Systems Lab",
+      "role": "Project Owner / Lead Developer",
+      "phone": "+16505551234",
+      "uid": "11c1PiUU4nXjgOtz5mEF8GX01",
+      "isAuthorized": true,
+      "seatNumber": 1
+    },
+    {
+      "employeeId": "1251080030",
+      "email": "ronak.1251080030@vit.edu",
+      "fullName": "Ronak",
+      "department": "IoT & Embedded Systems Lab",
+      "role": "Core Systems Engineer",
+      "phone": "+919876543211",
+      "uid": "WNIXrxCExoUQyNlgePt3K4o7",
+      "isAuthorized": true,
+      "seatNumber": 2
+    },
+    {
+      "employeeId": "SLUSHGREEN18",
+      "email": "slushgreen18@gmail.com",
+      "fullName": "slushgreen18",
+      "department": "Systems & Security Administration",
+      "role": "System Administrator / QA",
+      "phone": "+919876543210",
+      "uid": "l3nzVzOsw9haLZrxx8lzMKhO",
+      "isAuthorized": true,
+      "seatNumber": 3
+    }
+  ]
+}

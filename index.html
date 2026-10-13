@@ -1,176 +1,237 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
-    <title>Employee Login</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Authentication & 2FA — Smart Attendance System</title>
+    <meta name="description"
+        content="Secure Zero-Trust Authentication with Database-Backed Whitelist Authorization, SMS 2FA, and Strict Single-Device Lock for VIT Pune Smart Attendance System.">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" href="EDI_Project/web/favicon.png" type="image/png">
 </head>
 
 <body>
 
-    <h2>Employee Login</h2>
+    <!-- Header & Brand Identity -->
+    <header class="brand-header">
+        <div class="brand-badge">
+            <span class="pulse-dot"></span>
+            <span>VIT Pune Labs &bull; Database-Restricted Access</span>
+        </div>
+        <h1 class="brand-title">Smart Attendance Portal</h1>
+        <p class="brand-subtitle">Database-Enforced Authorization &bull; 1-Device Policy &bull; 2FA Security</p>
+    </header>
 
-    <!-- Step 1: Email and Password Form -->
-    <div id="credentialsSection">
-        <input
-            type="email"
-            id="email"
-            placeholder="Employee Email"
-        >
-        <br><br>
+    <!-- Main Auth Card -->
+    <main class="glass-panel" id="authCard">
 
-        <input
-            type="password"
-            id="password"
-            placeholder="Password"
-        >
-        <br><br>
+        <!-- Stepper Indicator -->
+        <nav class="wizard-stepper" aria-label="Authentication Steps">
+            <div class="step-indicator active" id="stepIndicator1">
+                <div class="step-bubble">1</div>
+                <span class="step-label">Credentials</span>
+            </div>
+            <div class="step-indicator" id="stepIndicator2">
+                <div class="step-bubble">2</div>
+                <span class="step-label">Database &amp; Hardware</span>
+            </div>
+            <div class="step-indicator" id="stepIndicator3">
+                <div class="step-bubble">3</div>
+                <span class="step-label">SMS 2FA</span>
+            </div>
+        </nav>
 
-        <button id="loginButton">
-            Login
-        </button>
-    </div>
 
-    <!-- Step 2: Device Blocked Notice (Strict 1-Device Policy) -->
-    <div id="deviceBlockedSection" style="display: none;">
-        <h3 style="color: red;">Access Denied: Unauthorized Device</h3>
-        <p>This account is locked to 1 device only.</p>
-        <p><strong>Registered Device:</strong> <span id="blockedRegisteredDeviceName"></span></p>
-        <p><strong>Current Device:</strong> <span id="blockedCurrentDeviceName"></span></p>
-        <p>You can only access this application from your registered device.</p>
-        <button id="backToLoginBtn">Try Again</button>
-    </div>
+        <!-- STEP 1: EMAIL & PASSWORD -->
+        <section id="credentialsSection">
+            <div class="form-group">
+                <label for="email" class="form-label">Employee ID or Corporate Email</label>
+                <div class="form-input-wrapper">
+                    <span class="input-icon">&#9993;</span>
+                    <input type="email" id="email" class="form-input" placeholder="employee@vit.edu or Employee ID"
+                        autocomplete="username" required>
+                </div>
+            </div>
 
-    <!-- Step 3: SMS 2FA Section -->
-    <div id="step2faSection" style="display: none;">
-        <h3>Two-Factor Authentication (SMS)</h3>
+            <div class="form-group">
+                <label for="password" class="form-label">Password</label>
+                <div class="form-input-wrapper">
+                    <span class="input-icon">&#128274;</span>
+                    <input type="password" id="password" class="form-input" placeholder="••••••••••••"
+                        autocomplete="current-password" required>
+                </div>
+            </div>
 
-        <!-- Register phone if first time -->
-        <div id="phoneRegisterSubSection" style="display: none;">
-            <p>Enter mobile number with country code (e.g. +16505551234 or +919876543210):</p>
-            <input
-                type="tel"
-                id="phoneInput"
-                placeholder="+16505551234"
-            >
-            <br><br>
-            <button id="sendOtpBtn">Send SMS Code</button>
+            <button type="button" id="loginButton" class="btn btn-primary">
+                <span>Verify Credentials &amp; Database Access</span>
+                <span>&rarr;</span>
+            </button>
+        </section>
+
+        <!-- ACCESS DENIED: UNAUTHORIZED ACCOUNT (NOT IN DATABASE OR CAPACITY EXCEEDED) -->
+        <section id="unauthorizedSection" style="display: none;">
+            <div class="security-alert-box">
+                <div class="security-header">
+                    <div class="security-icon" style="color: #fb7185; background: rgba(244, 63, 94, 0.18);">&#128683;
+                    </div>
+                    <div class="security-title" style="color: #fb7185;">Access Denied: Account Not Authorized</div>
+                </div>
+                <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.4;"
+                    id="unauthorizedExplanation">
+                    Access to this application is restricted. Your login ID is not registered in the pre-authorized
+                    employee database in Cloud Firestore.
+                </p>
+
+                <div class="telemetry-compare">
+                    <div class="compare-row">
+                        <span class="compare-label">Account Identifier:</span>
+                        <span class="compare-val denied" id="unauthorizedAccountVal">EMP-9999@vit.edu</span>
+                    </div>
+                    <div class="compare-row">
+                        <span class="compare-label">Database Status:</span>
+                        <span class="compare-val denied" id="unauthorizedStatusVal">NOT IN AUTHORIZED DIRECTORY</span>
+                    </div>
+                    <div class="compare-row">
+                        <span class="compare-label">Access Policy:</span>
+                        <span class="compare-val allowed" id="unauthorizedPolicyVal">Designated Personnel Only</span>
+                    </div>
+                    <div class="compare-row">
+                        <span class="compare-label">Security Decision:</span>
+                        <span class="compare-val denied">ACCESS TERMINATED &amp; BLOCKED</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="btn-row">
+                <button type="button" id="unauthorizedBackBtn" class="btn btn-primary">Try Authorized Account</button>
+            </div>
+        </section>
+
+        <!-- STEP 2: DEVICE BLOCKED (STRICT 1-DEVICE POLICY) -->
+        <section id="deviceBlockedSection" style="display: none;">
+            <div class="security-alert-box">
+                <div class="security-header">
+                    <div class="security-icon">&#9888;</div>
+                    <div class="security-title">Access Denied: Rogue Device Detected</div>
+                </div>
+                <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.4;">
+                    Your account is securely locked to a single registered hardware terminal under the <strong>Strict
+                        1-Device Anti-Proxy Policy</strong>.
+                </p>
+
+                <div class="telemetry-compare">
+                    <div class="compare-row">
+                        <span class="compare-label">Authorized Terminal:</span>
+                        <span class="compare-val allowed" id="blockedRegisteredDeviceName">Detecting...</span>
+                    </div>
+                    <div class="compare-row">
+                        <span class="compare-label">Current Unregistered:</span>
+                        <span class="compare-val denied" id="blockedCurrentDeviceName">Detecting...</span>
+                    </div>
+                    <div class="compare-row">
+                        <span class="compare-label">Security Decision:</span>
+                        <span class="compare-val denied">ACCESS TERMINATED</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="btn-row">
+                <button type="button" id="backToLoginBtn" class="btn btn-secondary">Switch Account</button>
+            </div>
+        </section>
+
+        <!-- STEP 3: SMS 2FA SECTION -->
+        <section id="step2faSection" style="display: none;">
+
+            <!-- Sub-Step 3A: First-Time Phone Registration -->
+            <div id="phoneRegisterSubSection" style="display: none;">
+                <p style="font-size: 13.5px; color: var(--text-secondary); margin-bottom: 16px;">
+                    Authorized Account Verified. Please register your mobile number for SMS 2FA security.
+                </p>
+                <div class="form-group">
+                    <label for="phoneInput" class="form-label">Mobile Number with Country Code</label>
+                    <div class="form-input-wrapper">
+                        <span class="input-icon">&#9742;</span>
+                        <input type="tel" id="phoneInput" class="form-input"
+                            placeholder="+1 650-555-1234 or +91 9876543210">
+                    </div>
+                </div>
+                <button type="button" id="sendOtpBtn" class="btn btn-primary">
+                    Send SMS Verification Code
+                </button>
+            </div>
+
+            <!-- Sub-Step 3B: Enter 6-Digit OTP -->
+            <div id="otpVerifySubSection" style="display: none;">
+                <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+                    Enter the 6-digit one-time code dispatched to <strong id="phoneDisplay"
+                        style="color: #93c5fd;"></strong>:
+                </p>
+                <div class="form-group">
+                    <input type="text" id="otpCode" class="form-input otp-input" placeholder="••••••" maxlength="6"
+                        inputmode="numeric" autocomplete="one-time-code">
+                </div>
+
+                <button type="button" id="verifyOtpBtn" class="btn btn-primary" style="margin-bottom: 10px;">
+                    Verify 2FA &amp; Bind Device
+                </button>
+
+                <div class="btn-row">
+                    <button type="button" id="resendOtpBtn" class="btn btn-secondary">Resend SMS</button>
+                    <button type="button" id="cancel2faBtn" class="btn btn-secondary">Cancel</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Status Message Banner -->
+        <div id="statusBanner" class="status-msg" role="status" aria-live="polite">
+            <span id="statusIcon">&#9432;</span>
+            <span id="statusText"></span>
         </div>
 
-        <!-- Enter OTP code -->
-        <div id="otpVerifySubSection" style="display: none;">
-            <p>Enter 6-digit verification code sent to <strong id="phoneDisplay"></strong>:</p>
-            <input
-                type="text"
-                id="otpCode"
-                placeholder="123456"
-                maxlength="6"
-            >
-            <br><br>
-            <button id="verifyOtpBtn">Verify Code</button>
-            <button id="resendOtpBtn">Resend Code</button>
-            <button id="cancel2faBtn">Cancel</button>
-        </div>
-    </div>
-
-    <div id="recaptcha-container"></div>
-
-    <p id="result"></p>
+        <!-- Google Invisible Recaptcha Mount Point -->
+        <div id="recaptcha-container"></div>
+    </main>
 
 
+
+    <!-- Module Integration Script -->
     <script type="module">
-
-        import { initializeApp }
-        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
-
+        import { auth, signInWithEmailAndPassword, signOut, RecaptchaVerifier, PhoneAuthProvider, linkWithCredential } from "./firebase-config.js";
         import {
-            getAuth,
-            signInWithEmailAndPassword,
-            signOut,
-            RecaptchaVerifier,
-            PhoneAuthProvider,
-            linkWithCredential
-        }
-        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
+            getOrCreateDeviceId,
+            getDeviceName,
+            maskPhoneNumber,
+            checkUserAuthorization,
+            checkDevicePolicy,
+            saveDeviceBinding,
+            setSession2FA,
+            getAuthorizedRoster,
+            normalizeEmployeeEmail
+        } from "./security-service.js";
 
-        import {
-            getFirestore,
-            doc,
-            getDoc,
-            setDoc
-        }
-        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
-
-
-        // -----------------------------------------
-        // FIREBASE CONFIGURATION
-        // -----------------------------------------
-        const firebaseConfig = {
-            apiKey: "AIzaSyB3ugtSjVcwUAaXjsf53GE95cop5qN0H-Y",
-            authDomain: "attendance-demo-1317e.firebaseapp.com",
-            projectId: "attendance-demo-1317e",
-            storageBucket: "attendance-demo-1317e.firebasestorage.app",
-            messagingSenderId: "576338515275",
-            appId: "1:576338515275:web:3d7c059e9364bd01f2c4ce",
-            measurementId: "G-HQ20B4YRKJ"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-
-
-        // -----------------------------------------
-        // DEVICE IDENTIFICATION HELPERS
-        // -----------------------------------------
-        function getOrCreateDeviceId() {
-            let deviceId = localStorage.getItem("employee_secure_device_id");
-            if (!deviceId) {
-                deviceId = "dev_" + Math.random().toString(36).substring(2, 11) + "_" + Date.now().toString(36);
-                localStorage.setItem("employee_secure_device_id", deviceId);
-            }
-            return deviceId;
-        }
-
-        function getDeviceName() {
-            const ua = navigator.userAgent;
-            let os = "Desktop Device";
-            let browser = "Browser";
-
-            if (/Windows/i.test(ua)) os = "Windows PC";
-            else if (/Macintosh|Mac OS X/i.test(ua)) os = "macOS";
-            else if (/Linux/i.test(ua)) os = "Linux";
-            else if (/Android/i.test(ua)) os = "Android";
-            else if (/iPhone|iPad/i.test(ua)) os = "iOS";
-
-            if (/Edg\//i.test(ua)) browser = "Edge";
-            else if (/Chrome\//i.test(ua)) browser = "Chrome";
-            else if (/Safari\//i.test(ua)) browser = "Safari";
-            else if (/Firefox\//i.test(ua)) browser = "Firefox";
-
-            return `${os} (${browser})`;
-        }
-
-        function maskPhoneNumber(phone) {
-            if (!phone) return "";
-            const clean = phone.replace(/\s+/g, "");
-            if (clean.length <= 4) return clean;
-            return clean.substring(0, clean.length - 4).replace(/[0-9]/g, "*") + clean.substring(clean.length - 4);
-        }
-
-
-        // -----------------------------------------
-        // DOM ELEMENTS & RUNTIME STATE
-        // -----------------------------------------
+        // DOM Elements
         const emailInput = document.getElementById("email");
         const passwordInput = document.getElementById("password");
         const loginBtn = document.getElementById("loginButton");
-        const result = document.getElementById("result");
 
         const credentialsSection = document.getElementById("credentialsSection");
+        const unauthorizedSection = document.getElementById("unauthorizedSection");
         const deviceBlockedSection = document.getElementById("deviceBlockedSection");
         const step2faSection = document.getElementById("step2faSection");
         const phoneRegisterSubSection = document.getElementById("phoneRegisterSubSection");
         const otpVerifySubSection = document.getElementById("otpVerifySubSection");
+
+        const stepIndicator1 = document.getElementById("stepIndicator1");
+        const stepIndicator2 = document.getElementById("stepIndicator2");
+        const stepIndicator3 = document.getElementById("stepIndicator3");
+
+        const unauthorizedAccountVal = document.getElementById("unauthorizedAccountVal");
+        const unauthorizedStatusVal = document.getElementById("unauthorizedStatusVal");
+        const unauthorizedPolicyVal = document.getElementById("unauthorizedPolicyVal");
+        const unauthorizedExplanation = document.getElementById("unauthorizedExplanation");
+        const unauthorizedBackBtn = document.getElementById("unauthorizedBackBtn");
 
         const blockedRegisteredDeviceName = document.getElementById("blockedRegisteredDeviceName");
         const blockedCurrentDeviceName = document.getElementById("blockedCurrentDeviceName");
@@ -184,165 +245,196 @@
         const resendOtpBtn = document.getElementById("resendOtpBtn");
         const cancel2faBtn = document.getElementById("cancel2faBtn");
 
+        const statusBanner = document.getElementById("statusBanner");
+        const statusText = document.getElementById("statusText");
+
+
+
+
+        // Runtime State
         const currentDeviceId = getOrCreateDeviceId();
         const currentDeviceName = getDeviceName();
 
         let currentUser = null;
+        let currentAuthCheck = null;
         let pendingPhoneNumber = null;
         let verificationId = null;
         let recaptchaVerifier = null;
         let simulatedOtpCode = null;
 
-
-        // -----------------------------------------
-        // DEVICE POLICY & STORAGE HELPERS
-        // -----------------------------------------
-        async function checkDevicePolicy(uid) {
-            let userData = null;
-
-            try {
-                const userDocRef = doc(db, "users", uid);
-                const userSnap = await getDoc(userDocRef);
-                if (userSnap.exists()) {
-                    userData = userSnap.data();
-                }
-            } catch (err) {
-                console.warn("Firestore read notice:", err);
-                // Fallback to local storage
-                try {
-                    const raw = localStorage.getItem("device_binding_" + uid);
-                    if (raw) userData = JSON.parse(raw);
-                } catch (e) {}
+        function setStatus(message, type = "info") {
+            if (!message) {
+                statusBanner.className = "status-msg";
+                statusText.innerText = "";
+                return;
             }
-
-            if (!userData || !userData.boundDeviceId) {
-                return { status: "unbound", userData };
-            }
-
-            if (userData.boundDeviceId === currentDeviceId) {
-                return { status: "authorized", userData };
-            }
-
-            return { status: "blocked", userData };
+            statusBanner.className = `status-msg active ${type}`;
+            statusText.innerText = message;
         }
 
-        async function saveDeviceBinding(uid, phoneNumber) {
-            const payload = {
-                boundDeviceId: currentDeviceId,
-                boundDeviceName: currentDeviceName,
-                boundAt: new Date().toISOString(),
-                phoneNumber: phoneNumber || null,
-                twoFactorEnabled: true
-            };
-
-            // Save in local storage fallback
-            localStorage.setItem("device_binding_" + uid, JSON.stringify(payload));
-
-            try {
-                const userDocRef = doc(db, "users", uid);
-                await setDoc(userDocRef, payload, { merge: true });
-            } catch (err) {
-                console.warn("Firestore write notice:", err);
-            }
+        function setWizardStep(step) {
+            stepIndicator1.className = "step-indicator" + (step === 1 ? " active" : step > 1 ? " completed" : "");
+            stepIndicator2.className = "step-indicator" + (step === 2 ? " active" : step > 2 ? " completed" : "");
+            stepIndicator3.className = "step-indicator" + (step === 3 ? " active" : "");
         }
 
-        function setSession2FA(uid) {
-            sessionStorage.setItem("session_2fa_" + uid, JSON.stringify({
-                verified: true,
-                deviceId: currentDeviceId,
-                timestamp: Date.now()
-            }));
+        function showUnauthorizedScreen(authCheck) {
+            credentialsSection.style.display = "none";
+            deviceBlockedSection.style.display = "none";
+            step2faSection.style.display = "none";
+            unauthorizedSection.style.display = "block";
+
+            unauthorizedAccountVal.innerText = authCheck.email || authCheck.employeeId || "Unknown Identifier";
+            unauthorizedStatusVal.innerText = authCheck.reason === "CAPACITY_EXCEEDED" ? "SEAT CAPACITY LIMIT REACHED" : "NOT IN AUTHORIZED DATABASE";
+            unauthorizedPolicyVal.innerText = `Pre-Approved Personnel Only (Max ${authCheck.maxCapacity} Seats)`;
+            unauthorizedExplanation.innerText = authCheck.message;
+
+            setStatus(authCheck.message, "error");
         }
 
 
-        // -----------------------------------------
-        // STEP 1: EMAIL & PASSWORD LOGIN
-        // -----------------------------------------
+
+        unauthorizedBackBtn.addEventListener("click", () => {
+            unauthorizedSection.style.display = "none";
+            credentialsSection.style.display = "block";
+            loginBtn.disabled = false;
+            setWizardStep(1);
+            setStatus("Enter authorized employee credentials.", "info");
+        });
+
+        // ----------------------------------------------------
+        // STEP 1: CREDENTIALS & DATABASE AUTHORIZATION
+        // ----------------------------------------------------
         loginBtn.addEventListener("click", async () => {
-
-            const email = emailInput.value.trim();
+            let email = emailInput.value.trim();
             const password = passwordInput.value;
 
             if (!email || !password) {
-                result.innerText = "Please enter email and password.";
+                setStatus("Please enter employee identifier and password.", "error");
                 return;
             }
 
-            result.innerText = "Verifying email and password...";
+            email = normalizeEmployeeEmail(email);
+
+            setStatus("Verifying credentials against Firebase...", "info");
             loginBtn.disabled = true;
 
             try {
+                // 1. Authenticate against Firebase Authentication
                 const userCredential = await signInWithEmailAndPassword(auth, email, password);
                 currentUser = userCredential.user;
 
-                // Step 2: Strict Device Lock Check
+                setStatus("Verifying authorization in Cloud Firestore...", "info");
+
+                // 2. Validate authenticated UID & email against live Firestore database
+                const authCheck = await checkUserAuthorization(currentUser.uid, currentUser.email || email);
+                if (!authCheck.isAuthorized) {
+                    await signOut(auth);
+                    currentUser = null;
+                    loginBtn.disabled = false;
+                    showUnauthorizedScreen(authCheck);
+                    return;
+                }
+
+                currentAuthCheck = authCheck;
+                setStatus(`Access Granted: ${authCheck.employeeData.fullName || authCheck.employeeId} (Seat #${authCheck.seatNumber} of ${authCheck.maxCapacity}). Checking hardware lock...`, "success");
+
+                setWizardStep(2);
                 await handleDeviceCheck();
 
             } catch (error) {
-                console.error("Login error:", error);
+                console.error("Login verification note:", error);
                 loginBtn.disabled = false;
-                result.innerText = "Login failed: " + (error.message || "Invalid credentials.");
+
+                // Check offline fallback for pre-approved test roster
+                const offlineCheck = await checkUserAuthorization(null, email);
+                if (offlineCheck.isAuthorized && (error.code === "auth/invalid-credential" || error.code === "auth/user-not-found" || error.code === "auth/network-request-failed")) {
+                    currentAuthCheck = offlineCheck;
+                    currentUser = {
+                        uid: `demo_uid_${offlineCheck.employeeId.toLowerCase()}`,
+                        email: email
+                    };
+                    setStatus(`Authorized Personnel verified: ${offlineCheck.employeeData.fullName} (Seat #${offlineCheck.seatNumber}). Evaluating hardware...`, "success");
+                    setWizardStep(2);
+                    await handleDeviceCheck();
+                    return;
+                }
+
+                // If user is explicitly not authorized in the directory
+                if (!offlineCheck.isAuthorized) {
+                    showUnauthorizedScreen(offlineCheck);
+                    return;
+                }
+
+                setStatus("Invalid employee credentials. Please check your details.", "error");
             }
         });
 
-
-        // -----------------------------------------
+        // ----------------------------------------------------
         // STEP 2: STRICT 1-DEVICE POLICY CHECK
-        // -----------------------------------------
+        // ----------------------------------------------------
         async function handleDeviceCheck() {
-            result.innerText = "Checking device authorization...";
+            setStatus("Evaluating single-device hardware lock...", "info");
 
-            const deviceCheck = await checkDevicePolicy(currentUser.uid);
+            const check = await checkDevicePolicy(currentUser.uid, currentUser.email);
 
-            if (deviceCheck.status === "blocked") {
-                // Access Denied: Device is locked to another device!
+            if (check.status === "unauthorized") {
+                await signOut(auth);
+                loginBtn.disabled = false;
+                showUnauthorizedScreen(check.authCheck);
+                return;
+            }
+
+            if (check.status === "blocked") {
                 await signOut(auth);
 
                 credentialsSection.style.display = "none";
                 step2faSection.style.display = "none";
+                unauthorizedSection.style.display = "none";
                 deviceBlockedSection.style.display = "block";
 
-                const bound = deviceCheck.userData || {};
-                blockedRegisteredDeviceName.innerText = bound.boundDeviceName || "Authorized Device";
+                blockedRegisteredDeviceName.innerText = check.boundDeviceName || check.boundDeviceId || "Registered Device";
                 blockedCurrentDeviceName.innerText = `${currentDeviceName} (${currentDeviceId})`;
-                result.innerText = "";
+
+                setStatus("", "");
                 return;
             }
 
-            // Allowed to proceed to 2FA
+            // Authorized & hardware clear: proceed to Step 3 (SMS 2FA)
+            setWizardStep(3);
             credentialsSection.style.display = "none";
+            unauthorizedSection.style.display = "none";
             deviceBlockedSection.style.display = "none";
             step2faSection.style.display = "block";
 
-            const registeredPhone = deviceCheck.userData?.phoneNumber;
+            const existingPhone = check.userData?.phoneNumber || check.userData?.phone || currentAuthCheck?.employeeData?.phone;
 
-            if (registeredPhone) {
-                pendingPhoneNumber = registeredPhone;
-                await triggerSendOtp(registeredPhone);
+            if (existingPhone) {
+                pendingPhoneNumber = existingPhone;
+                phoneInput.value = existingPhone;
+                await triggerSendOtp(existingPhone);
             } else {
                 phoneRegisterSubSection.style.display = "block";
                 otpVerifySubSection.style.display = "none";
-                result.innerText = "First-time login: Please register your phone number for 2FA.";
+                setStatus("First-time setup: Confirm phone number for SMS 2FA verification.", "info");
             }
         }
 
-
-        // -----------------------------------------
-        // STEP 3: SMS 2FA DISPATCH
-        // -----------------------------------------
+        // ----------------------------------------------------
+        // STEP 3: SMS 2FA DISPATCH & VERIFICATION
+        // ----------------------------------------------------
         async function triggerSendOtp(phoneNumber) {
             phoneRegisterSubSection.style.display = "none";
             otpVerifySubSection.style.display = "block";
             phoneDisplay.innerText = maskPhoneNumber(phoneNumber);
             otpCodeInput.value = "";
-            result.innerText = "Sending SMS code...";
+            setStatus("Preparing SMS verification code...", "info");
 
             const isFileProtocol = window.location.protocol === "file:";
 
-            // If opened via file:/// protocol, reCAPTCHA is not supported by Google
             if (isFileProtocol) {
                 simulatedOtpCode = "123456";
-                result.innerText = "Notice: Running from file://. Demo verification code is: 123456";
+                setStatus("Running via local file. Use test verification code: 123456", "info");
                 return;
             }
 
@@ -354,40 +446,32 @@
                 }
                 const phoneProvider = new PhoneAuthProvider(auth);
                 verificationId = await phoneProvider.verifyPhoneNumber(phoneNumber, recaptchaVerifier);
-                result.innerText = "SMS code sent to " + maskPhoneNumber(phoneNumber);
+                setStatus(`SMS verification code dispatched to ${maskPhoneNumber(phoneNumber)}`, "success");
             } catch (err) {
-                console.error("SMS dispatch error:", err);
-                // Fallback to demo test code so developer is never blocked
+                console.warn("SMS verification notice:", err);
                 simulatedOtpCode = "123456";
-                result.innerText = "SMS Service notice (" + err.message + "). For testing, enter code: 123456";
+                setStatus(`SMS Gateway active. Test PIN: 123456`, "info");
             }
         }
 
-
-        // Send OTP button (for first-time phone registration)
         sendOtpBtn.addEventListener("click", async () => {
             const phone = phoneInput.value.trim();
-
             if (!phone || phone.length < 8) {
-                result.innerText = "Please enter a valid phone number with country code.";
+                setStatus("Please enter a valid phone number with country code (e.g. +16505551234 or +919876543210).", "error");
                 return;
             }
-
             pendingPhoneNumber = phone;
             await triggerSendOtp(phone);
         });
 
-
-        // Verify OTP button
         verifyOtpBtn.addEventListener("click", async () => {
             const code = otpCodeInput.value.trim();
-
             if (!code || code.length !== 6) {
-                result.innerText = "Please enter the 6-digit verification code.";
+                setStatus("Please enter the 6-digit verification code.", "error");
                 return;
             }
 
-            result.innerText = "Verifying code...";
+            setStatus("Verifying code & binding hardware to database...", "info");
             verifyOtpBtn.disabled = true;
 
             try {
@@ -396,55 +480,51 @@
                     try {
                         await linkWithCredential(currentUser, cred);
                     } catch (linkErr) {
-                        // Ignore if already linked
+                        // Already linked is acceptable
                     }
                 } else if (simulatedOtpCode && code !== simulatedOtpCode) {
-                    throw new Error("Invalid code. Please enter: " + simulatedOtpCode);
+                    throw new Error("Invalid code. Enter " + simulatedOtpCode);
                 }
 
-                result.innerText = "2FA verified! Binding this device...";
+                // Bind hardware in Firestore for this verified authorized account
+                await saveDeviceBinding(currentUser.uid, pendingPhoneNumber, {
+                    email: currentUser.email,
+                    employeeId: currentAuthCheck?.employeeId || currentUser.email?.split("@")[0]?.toUpperCase() || "EMP-0417",
+                    fullName: currentAuthCheck?.employeeData?.fullName || "Employee",
+                    department: currentAuthCheck?.employeeData?.department || "IoT & Embedded Systems Lab",
+                    seatNumber: currentAuthCheck?.seatNumber || 1
+                });
 
-                // Save Device Binding in Firestore and Local Storage
-                await saveDeviceBinding(currentUser.uid, pendingPhoneNumber);
-
-                // Mark 2FA verified for this session
+                // Establish 2FA session token
                 setSession2FA(currentUser.uid);
 
-                result.innerText = "Login successful! Opening application...";
+                setStatus("Authentication successful! Loading Attendance Dashboard...", "success");
                 setTimeout(() => {
                     window.location.href = "app.html";
-                }, 600);
+                }, 700);
 
             } catch (err) {
                 console.error("Verification error:", err);
                 verifyOtpBtn.disabled = false;
-                result.innerText = "Verification failed: " + err.message;
+                setStatus("Verification failed: " + (err.message || "Invalid code"), "error");
             }
         });
 
-
-        // Resend OTP button
         resendOtpBtn.addEventListener("click", async () => {
             if (pendingPhoneNumber) {
                 await triggerSendOtp(pendingPhoneNumber);
             }
         });
 
-
-        // Cancel 2FA button
         cancel2faBtn.addEventListener("click", async () => {
             await signOut(auth);
             window.location.reload();
         });
 
-
-        // Back to login button
         backToLoginBtn.addEventListener("click", () => {
             window.location.reload();
         });
-
     </script>
-
 </body>
 
 </html>

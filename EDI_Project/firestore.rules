@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Access Policy Configuration (capacity limits, organization settings)
+    match /config/access_policy {
+      allow read: if true;
+      allow write: if false; // Only admin via Firebase Console
+    }
+
+    // Authorized Employees Whitelist (pre-approved personnel)
+    match /authorized_employees/{empId} {
+      allow read: if request.auth != null;
+      allow write: if false; // Managed by administrator
+    }
+
+    // Employee collection (used by Mobile app & Web portal)
+    // Only pre-authorized users can update their bound device
+    match /employees/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
+    }
+
+    // Users collection (web compatibility mirror)
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Attendance records
+    match /attendance/{recordId} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

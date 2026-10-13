@@ -1,0 +1,10 @@
+{
+  "name": "employee-auth-portal",
+  "version": "1.0.0",
+  "description": "VIT Pune Smart Attendance Portal with 2FA & Strict Single-Device Policy",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "serve": "node server.js"
+  }
+}

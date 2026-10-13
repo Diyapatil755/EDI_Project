@@ -1,140 +1,158 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
-    <title>Employee Application</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Dashboard — Smart Attendance System</title>
+    <meta name="description" content="Employee Security and Attendance Dashboard with Real-Time Single-Device Enforcement, Database Authorization, and Biometric Geofence Status.">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" href="EDI_Project/web/favicon.png" type="image/png">
 </head>
-
 <body>
 
-    <h1>Employee Application</h1>
+    <!-- Main Dashboard Container -->
+    <main class="glass-panel glass-panel-wide">
 
-    <p id="welcome">Loading...</p>
+        <!-- Top Header & User Identity -->
+        <header class="dash-header">
+            <div class="user-profile">
+                <div class="user-avatar" id="avatarInitial">AD</div>
+                <div>
+                    <h1 class="user-name" id="displayName">Aarav Deshmukh</h1>
+                    <div class="user-meta" id="displayMeta">EMP-0417 &bull; IoT &amp; Embedded Systems Lab</div>
+                </div>
+            </div>
 
-    <hr>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <span class="stat-chip active" id="sessionPill">● 2FA Active</span>
+                <button type="button" id="logoutButton" class="btn btn-secondary" style="width: auto; padding: 8px 16px; font-size: 13px;">
+                    Sign Out
+                </button>
+            </div>
+        </header>
 
-    <h3>Security &amp; Device Status</h3>
-    <p><strong>Device Lock Status:</strong> <span id="deviceStatus">Authorized</span></p>
-    <p><strong>Bound Device:</strong> <span id="boundDeviceName">Detecting...</span></p>
-    <p><strong>Device ID:</strong> <span id="boundDeviceId">dev_...</span></p>
-    <p><strong>2FA Status:</strong> <span id="twoFactorStatus">SMS 2FA Verified</span></p>
-    <p><strong>Registered Phone:</strong> <span id="registeredPhone">Loading...</span></p>
+        <!-- Status Cards Grid -->
+        <section class="dash-grid" aria-label="Security and Attendance Status Overview">
+            <div class="stat-card">
+                <div class="stat-title">Database Access</div>
+                <div class="stat-value" style="color: #34d399;" id="authStatusText">
+                    <span>Authorized</span>
+                    <span class="stat-chip active" id="authSeatChip">Seat #1 / 5</span>
+                </div>
+            </div>
 
-    <br>
-    <button id="unbindButton">
-        Unbind / Reset Current Device
-    </button>
+            <div class="stat-card">
+                <div class="stat-title">Hardware Lock</div>
+                <div class="stat-value" id="deviceStatusText">
+                    <span>Authorized</span>
+                    <span class="stat-chip active">1-Device</span>
+                </div>
+            </div>
 
-    <br><br>
-    <button id="logoutButton">
-        Logout
-    </button>
+            <div class="stat-card">
+                <div class="stat-title">Two-Factor Auth</div>
+                <div class="stat-value" style="color: #60a5fa;" id="twoFactorStatus">
+                    <span>SMS Verified</span>
+                </div>
+            </div>
 
-    <p id="alertMsg" style="color: red;"></p>
+            <div class="stat-card">
+                <div class="stat-title">Geofence Perimeter</div>
+                <div class="stat-value" style="color: #34d399;">
+                    <span>VIT Pune (100m)</span>
+                </div>
+            </div>
+        </section>
 
+        <!-- Hardware Telemetry & Bound Device Details -->
+        <section class="telemetry-card" aria-label="Hardware Telemetry Details">
+            <h2 style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 12px;">
+                Registered Hardware Binding Telemetry
+            </h2>
+            <div class="telemetry-row">
+                <span class="telemetry-key">Bound Hardware Model</span>
+                <span class="telemetry-val" id="boundDeviceName">Detecting...</span>
+            </div>
+            <div class="telemetry-row">
+                <span class="telemetry-key">Unique Device Fingerprint</span>
+                <span class="telemetry-val" id="boundDeviceId">DEV-...</span>
+            </div>
+            <div class="telemetry-row">
+                <span class="telemetry-key">Registered 2FA Phone</span>
+                <span class="telemetry-val" id="registeredPhone">Detecting...</span>
+            </div>
+            <div class="telemetry-row">
+                <span class="telemetry-key">Active Work Email</span>
+                <span class="telemetry-val" id="workEmail">Loading...</span>
+            </div>
+            <div class="telemetry-row">
+                <span class="telemetry-key">Database Authority</span>
+                <span class="telemetry-val" style="color: #60a5fa;">Cloud Firestore (attendance-demo-1317e)</span>
+            </div>
+            <div class="telemetry-row">
+                <span class="telemetry-key">Zero-Trust Evidence Chain</span>
+                <span class="telemetry-val" style="color: #34d399;">Whitelist + Token + Hardware + GPS + Liveness</span>
+            </div>
+        </section>
 
+        <!-- Action Controls -->
+        <footer style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between; align-items: center;">
+            <button type="button" id="openUnbindModalBtn" class="btn btn-warning" style="width: auto;">
+                &#128257; Unbind / Reset Registered Device
+            </button>
+            <span style="font-size: 12px; color: var(--text-muted);">
+                Real-Time Security Listener: <strong style="color: #34d399;">Connected</strong>
+            </span>
+        </footer>
+
+        <!-- Status Message Banner -->
+        <div id="alertMsg" class="status-msg" style="margin-top: 20px;"></div>
+    </main>
+
+    <!-- Confirmation Modal for Device Unbind -->
+    <div class="modal-overlay" id="unbindModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-box">
+            <h3 id="modalTitle" style="font-size: 17px; font-weight: 700; margin-bottom: 10px; color: var(--text-primary);">
+                Unbind Current Device?
+            </h3>
+            <p style="font-size: 13.5px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 20px;">
+                This will release the single-device binding from your account in Cloud Firestore.
+                Any secondary phone or browser can then be registered as the new authorized terminal.
+            </p>
+            <div class="btn-row">
+                <button type="button" id="confirmUnbindBtn" class="btn btn-danger">Confirm Unbind</button>
+                <button type="button" id="cancelUnbindBtn" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Module -->
     <script type="module">
-
-        import { initializeApp }
-        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
-
+        import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot } from "./firebase-config.js";
         import {
-            getAuth,
-            onAuthStateChanged,
-            signOut
-        }
-        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
-
-        import {
-            getFirestore,
-            doc,
-            getDoc,
-            updateDoc,
-            onSnapshot
-        }
-        from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
-
-
-        // -----------------------------------------
-        // FIREBASE CONFIGURATION
-        // -----------------------------------------
-        const firebaseConfig = {
-            apiKey: "AIzaSyB3ugtSjVcwUAaXjsf53GE95cop5qN0H-Y",
-            authDomain: "attendance-demo-1317e.firebaseapp.com",
-            projectId: "attendance-demo-1317e",
-            storageBucket: "attendance-demo-1317e.firebasestorage.app",
-            messagingSenderId: "576338515275",
-            appId: "1:576338515275:web:3d7c059e9364bd01f2c4ce",
-            measurementId: "G-HQ20B4YRKJ"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-
-
-        // -----------------------------------------
-        // DEVICE IDENTIFICATION HELPERS
-        // -----------------------------------------
-        function getOrCreateDeviceId() {
-            let deviceId = localStorage.getItem("employee_secure_device_id");
-            if (!deviceId) {
-                deviceId = "dev_" + Math.random().toString(36).substring(2, 11) + "_" + Date.now().toString(36);
-                localStorage.setItem("employee_secure_device_id", deviceId);
-            }
-            return deviceId;
-        }
-
-        function getDeviceName() {
-            const ua = navigator.userAgent;
-            let os = "Desktop Device";
-            let browser = "Browser";
-
-            if (/Windows/i.test(ua)) os = "Windows PC";
-            else if (/Macintosh|Mac OS X/i.test(ua)) os = "macOS";
-            else if (/Linux/i.test(ua)) os = "Linux";
-            else if (/Android/i.test(ua)) os = "Android";
-            else if (/iPhone|iPad/i.test(ua)) os = "iOS";
-
-            if (/Edg\//i.test(ua)) browser = "Edge";
-            else if (/Chrome\//i.test(ua)) browser = "Chrome";
-            else if (/Safari\//i.test(ua)) browser = "Safari";
-            else if (/Firefox\//i.test(ua)) browser = "Firefox";
-
-            return `${os} (${browser})`;
-        }
-
-        function isSession2FAVerified(uid) {
-            try {
-                const raw = sessionStorage.getItem("session_2fa_" + uid);
-                if (!raw) return false;
-                const data = JSON.parse(raw);
-                return data.verified === true && data.deviceId === getOrCreateDeviceId();
-            } catch (e) {
-                return false;
-            }
-        }
-
-        function clearSession2FA(uid) {
-            if (uid) sessionStorage.removeItem("session_2fa_" + uid);
-        }
-
-        function maskPhoneNumber(phone) {
-            if (!phone) return "Not Configured";
-            const clean = phone.replace(/\s+/g, "");
-            if (clean.length <= 4) return clean;
-            return clean.substring(0, clean.length - 4).replace(/[0-9]/g, "*") + clean.substring(clean.length - 4);
-        }
-
+            getOrCreateDeviceId,
+            getDeviceName,
+            maskPhoneNumber,
+            isSession2FAVerified,
+            clearSession2FA,
+            unbindDevice,
+            checkUserAuthorization
+        } from "./security-service.js";
 
         // DOM Elements
-        const welcome = document.getElementById("welcome");
-        const deviceStatus = document.getElementById("deviceStatus");
+        const avatarInitial = document.getElementById("avatarInitial");
+        const displayName = document.getElementById("displayName");
+        const displayMeta = document.getElementById("displayMeta");
         const boundDeviceName = document.getElementById("boundDeviceName");
         const boundDeviceId = document.getElementById("boundDeviceId");
-        const twoFactorStatus = document.getElementById("twoFactorStatus");
         const registeredPhone = document.getElementById("registeredPhone");
-        const unbindButton = document.getElementById("unbindButton");
+        const workEmail = document.getElementById("workEmail");
+        const authSeatChip = document.getElementById("authSeatChip");
+
+        const openUnbindModalBtn = document.getElementById("openUnbindModalBtn");
+        const unbindModal = document.getElementById("unbindModal");
+        const confirmUnbindBtn = document.getElementById("confirmUnbindBtn");
+        const cancelUnbindBtn = document.getElementById("cancelUnbindBtn");
         const logoutButton = document.getElementById("logoutButton");
         const alertMsg = document.getElementById("alertMsg");
 
@@ -144,130 +162,154 @@
         let activeUser = null;
         let unsubscribeFirestore = null;
 
+        function showAlert(msg, type = "error") {
+            alertMsg.className = `status-msg active ${type}`;
+            alertMsg.innerText = msg;
+        }
 
-        // -----------------------------------------
-        // CHECK AUTHENTICATION & 2FA
-        // -----------------------------------------
+        // ----------------------------------------------------
+        // AUTHENTICATION & DATABASE AUTHORIZATION ENFORCEMENT
+        // ----------------------------------------------------
         onAuthStateChanged(auth, async (user) => {
-
             if (!user) {
-                // Not authenticated -> go to login
-                window.location.href = "index.html";
+                // Not authenticated -> redirect to login
+                window.location.replace("index.html");
+                return;
+            }
+
+            // Verify 2FA token was completed for this session & device
+            if (!isSession2FAVerified(user.uid)) {
+                console.warn("2FA Session token missing. Redirecting to login.");
+                await signOut(auth);
+                window.location.replace("index.html");
+                return;
+            }
+
+            // Verify account is authorized in database
+            const authCheck = await checkUserAuthorization(user.uid, user.email);
+            if (!authCheck.isAuthorized) {
+                console.warn("User authorization failed in database:", authCheck.message);
+                clearSession2FA(user.uid);
+                await signOut(auth);
+                window.location.replace("index.html");
                 return;
             }
 
             activeUser = user;
+            initDashboard(user, authCheck);
+        });
 
-            // Security Gate: Check 2FA Session Verification
-            if (!isSession2FAVerified(user.uid)) {
-                alert("Two-Factor Authentication required. Redirecting to login...");
-                await signOut(auth);
-                window.location.href = "index.html";
-                return;
+        async function initDashboard(user, authCheck) {
+            workEmail.innerText = user.email || "EMP-0417@vit.edu";
+            const empData = authCheck?.employeeData || {};
+            const prefix = (user.email || "EMP-0417").split("@")[0].toUpperCase();
+
+            displayName.innerText = empData.fullName || prefix.replace("EMP-", "Employee ");
+            displayMeta.innerText = `${empData.employeeId || prefix} • ${empData.department || "IoT Systems"}`;
+            avatarInitial.innerText = (empData.fullName ? empData.fullName.split(" ").map(w=>w[0]).join("") : prefix).substring(0, 2);
+
+            if (authCheck?.seatNumber) {
+                authSeatChip.innerText = `Seat #${authCheck.seatNumber} / ${authCheck.maxCapacity}`;
             }
 
-            welcome.innerText = "Welcome, " + user.email;
-
-            // Read device info
             boundDeviceName.innerText = currentDeviceName;
             boundDeviceId.innerText = currentDeviceId;
 
-            // Listen to device binding changes in Firestore
-            listenToDeviceBinding(user.uid);
-        });
+            // ----------------------------------------------------
+            // REAL-TIME FIRESTORE LISTENER (INSTANT REVOCATION)
+            // ----------------------------------------------------
+            unsubscribeFirestore = onSnapshot(doc(db, "employees", user.uid), (docSnap) => {
+                let data = docSnap.exists() ? docSnap.data() : null;
 
+                if (!data) {
+                    onSnapshot(doc(db, "users", user.uid), (userSnap) => {
+                        if (userSnap.exists()) {
+                            evaluateRealtimeDevice(userSnap.data());
+                        }
+                    });
+                    return;
+                }
 
-        // -----------------------------------------
-        // REAL-TIME 1-DEVICE POLICY LISTENER
-        // -----------------------------------------
-        function listenToDeviceBinding(uid) {
-            try {
-                const userDocRef = doc(db, "users", uid);
-
-                unsubscribeFirestore = onSnapshot(userDocRef, (docSnap) => {
-                    if (!docSnap.exists()) return;
-
-                    const data = docSnap.data();
-
-                    if (data.boundDeviceName) boundDeviceName.innerText = data.boundDeviceName;
-                    if (data.boundDeviceId) boundDeviceId.innerText = data.boundDeviceId;
-                    if (data.phoneNumber) registeredPhone.innerText = maskPhoneNumber(data.phoneNumber);
-
-                    // If device was unbound or transferred to another device
-                    if (data.boundDeviceId && data.boundDeviceId !== currentDeviceId) {
-                        alertMsg.innerText = "This account was accessed from another device. Logging out...";
-                        setTimeout(async () => {
-                            clearSession2FA(uid);
-                            await signOut(auth);
-                            window.location.href = "index.html";
-                        }, 1500);
-                    }
-                }, (err) => {
-                    console.warn("Firestore snapshot notice:", err);
-                });
-
-            } catch (err) {
-                console.warn(err);
-            }
+                evaluateRealtimeDevice(data);
+            }, (error) => {
+                console.warn("Real-time listener notice:", error);
+            });
         }
 
-
-        // -----------------------------------------
-        // UNBIND DEVICE (ENABLES LOGGING IN FROM NEW DEVICE)
-        // -----------------------------------------
-        unbindButton.addEventListener("click", async () => {
-            if (!confirm("Are you sure you want to unbind this device? You will be logged out and can log in from a new device.")) {
+        function evaluateRealtimeDevice(data) {
+            // Check if authorization was revoked in real-time
+            if (data.isAuthorized === false || data.status === "REVOKED") {
+                showAlert("Access Revoked: Account authorization has been removed by the administrator.", "error");
+                setTimeout(handleLogout, 1500);
                 return;
             }
 
+            const boundId = data.registeredDeviceId || data.boundDeviceId;
+            const boundName = data.registeredDeviceModel || data.boundDeviceName;
+            const phone = data.phoneNumber || data.phone;
+
+            if (data.fullName) displayName.innerText = data.fullName;
+            if (data.employeeId) displayMeta.innerText = `${data.employeeId} • ${data.department || "IoT Systems"}`;
+            if (phone) registeredPhone.innerText = maskPhoneNumber(phone);
+            if (boundName) boundDeviceName.innerText = boundName;
+            if (boundId) boundDeviceId.innerText = boundId;
+            if (data.seatNumber) authSeatChip.innerText = `Seat #${data.seatNumber} / 5`;
+
+            // If account device binding changed or was cleared remotely:
+            if (!boundId) {
+                showAlert("Device unbinded. Session will now terminate.", "info");
+                setTimeout(handleLogout, 1200);
+            } else if (boundId !== currentDeviceId) {
+                showAlert("Security Violation: Account was authorized on another device! Session terminated.", "error");
+                setTimeout(handleLogout, 1500);
+            }
+        }
+
+        // ----------------------------------------------------
+        // UNBIND MODAL ACTIONS
+        // ----------------------------------------------------
+        openUnbindModalBtn.addEventListener("click", () => {
+            unbindModal.classList.add("active");
+        });
+
+        cancelUnbindBtn.addEventListener("click", () => {
+            unbindModal.classList.remove("active");
+        });
+
+        confirmUnbindBtn.addEventListener("click", async () => {
+            if (!activeUser) return;
+            confirmUnbindBtn.disabled = true;
+            confirmUnbindBtn.innerText = "Unbinding...";
+
             try {
-                unbindButton.disabled = true;
-                unbindButton.innerText = "Unbinding...";
-
-                // Remove from local storage
-                localStorage.removeItem("device_binding_" + activeUser.uid);
-
-                // Remove from Firestore
-                try {
-                    const userDocRef = doc(db, "users", activeUser.uid);
-                    await updateDoc(userDocRef, {
-                        boundDeviceId: null,
-                        boundDeviceName: null,
-                        boundAt: null
-                    });
-                } catch (e) {
-                    console.warn(e);
-                }
-
+                await unbindDevice(activeUser.uid);
                 clearSession2FA(activeUser.uid);
                 await signOut(auth);
-                window.location.href = "index.html";
 
+                unbindModal.classList.remove("active");
+                showAlert("Device successfully unbinded! Returning to login...", "success");
+                setTimeout(() => {
+                    window.location.replace("index.html");
+                }, 1000);
             } catch (err) {
-                console.error(err);
-                alertMsg.innerText = "Error unbinding device: " + err.message;
-                unbindButton.disabled = false;
-                unbindButton.innerText = "Unbind / Reset Current Device";
+                console.error("Unbind error:", err);
+                confirmUnbindBtn.disabled = false;
+                confirmUnbindBtn.innerText = "Confirm Unbind";
+                showAlert("Failed to unbind device: " + err.message, "error");
             }
         });
 
+        // ----------------------------------------------------
+        // LOGOUT ACTION
+        // ----------------------------------------------------
+        logoutButton.addEventListener("click", handleLogout);
 
-        // -----------------------------------------
-        // LOGOUT
-        // -----------------------------------------
-        logoutButton.addEventListener("click", async () => {
-            try {
-                if (unsubscribeFirestore) unsubscribeFirestore();
-                clearSession2FA(activeUser ? activeUser.uid : null);
-                await signOut(auth);
-                window.location.href = "index.html";
-            } catch (error) {
-                console.error("Logout error:", error);
-            }
-        });
-
+        async function handleLogout() {
+            if (unsubscribeFirestore) unsubscribeFirestore();
+            if (activeUser) clearSession2FA(activeUser.uid);
+            await signOut(auth);
+            window.location.replace("index.html");
+        }
     </script>
-
 </body>
-
 </html>
