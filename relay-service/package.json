@@ -1,0 +1,16 @@
+{
+  "name": "edi-attendance-relay",
+  "version": "1.0.0",
+  "description": "Relay service: verifies Firebase ID tokens, then anchors attendance check-in/check-out on the Attendance.sol Sepolia contract.",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "ethers": "^6.13.4",
+    "express": "^4.21.1",
+    "firebase-admin": "^12.7.0"
+  }
+}

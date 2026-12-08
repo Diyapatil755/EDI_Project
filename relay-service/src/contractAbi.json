@@ -1,0 +1,95 @@
+[
+  {
+    "type": "constructor",
+    "inputs": [{ "name": "_relayer", "type": "address", "internalType": "address" }],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "owner",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "address", "internalType": "address" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "relayer",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "address", "internalType": "address" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "setRelayer",
+    "inputs": [{ "name": "newRelayer", "type": "address", "internalType": "address" }],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "anchorAttendance",
+    "inputs": [
+      { "name": "uidHash", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "attendanceType", "type": "uint8", "internalType": "enum Attendance.AttendanceType" },
+      { "name": "clientTimestamp", "type": "uint256", "internalType": "uint256" }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "getCheckIn",
+    "inputs": [
+      { "name": "uidHash", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "day", "type": "uint256", "internalType": "uint256" }
+    ],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getCheckOut",
+    "inputs": [
+      { "name": "uidHash", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "day", "type": "uint256", "internalType": "uint256" }
+    ],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "wasRecorded",
+    "inputs": [
+      { "name": "uidHash", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "day", "type": "uint256", "internalType": "uint256" },
+      { "name": "t", "type": "uint8", "internalType": "enum Attendance.AttendanceType" }
+    ],
+    "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "event",
+    "name": "AttendanceAnchored",
+    "inputs": [
+      { "name": "uidHash", "type": "bytes32", "indexed": true, "internalType": "bytes32" },
+      { "name": "day", "type": "uint256", "indexed": true, "internalType": "uint256" },
+      { "name": "attendanceType", "type": "uint8", "indexed": false, "internalType": "enum Attendance.AttendanceType" },
+      { "name": "chainTimestamp", "type": "uint256", "indexed": false, "internalType": "uint256" },
+      { "name": "clientTimestamp", "type": "uint256", "indexed": false, "internalType": "uint256" }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RelayerUpdated",
+    "inputs": [
+      { "name": "oldRelayer", "type": "address", "indexed": true, "internalType": "address" },
+      { "name": "newRelayer", "type": "address", "indexed": true, "internalType": "address" }
+    ],
+    "anonymous": false
+  },
+  { "type": "error", "name": "NotOwner", "inputs": [] },
+  { "type": "error", "name": "NotRelayer", "inputs": [] },
+  { "type": "error", "name": "AlreadyRecorded", "inputs": [] },
+  { "type": "error", "name": "ZeroAddress", "inputs": [] }
+]
