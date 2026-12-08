@@ -19,6 +19,7 @@ import 'services/auth_service.dart';
 import 'services/connectivity_service.dart';
 import 'services/device_service.dart';
 import 'services/face_liveness_service.dart';
+import 'services/geofence_config_service.dart';
 import 'services/ledger_service.dart';
 import 'services/location_service.dart';
 import 'services/otp_service.dart';
@@ -41,12 +42,14 @@ class SmartAttendanceApp extends StatelessWidget {
     final OtpService otpService =
         AppConstants.useRealOtp ? FirebasePhoneOtpService() : MockOtpService();
     final deviceService = AppDeviceService();
-    final locationService = GeoLocationService();
+    final geofenceConfig = GeofenceConfigService();
+    final locationService = GeoLocationService(geofenceConfig: geofenceConfig);
     final faceService = CameraMlKitFaceLivenessService();
     final ledgerService = MockLedgerService();
     final connectivityService = AppConnectivityService();
     final attendanceRepo = FirebaseAttendanceRepository(
       ledgerService: ledgerService,
+      geofenceConfig: geofenceConfig,
     );
 
     return MultiProvider(
@@ -55,6 +58,7 @@ class SmartAttendanceApp extends StatelessWidget {
         Provider<AuthService>.value(value: authService),
         Provider<OtpService>.value(value: otpService),
         Provider<DeviceService>.value(value: deviceService),
+        Provider<GeofenceConfigService>.value(value: geofenceConfig),
         Provider<LocationService>.value(value: locationService),
         Provider<FaceLivenessService>.value(value: faceService),
         Provider<LedgerService>.value(value: ledgerService),
@@ -75,6 +79,7 @@ class SmartAttendanceApp extends StatelessWidget {
             locationService,
             connectivityService,
             deviceService,
+            geofenceConfig,
           ),
         ),
         ChangeNotifierProvider(

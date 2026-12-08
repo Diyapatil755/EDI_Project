@@ -1,5 +1,5 @@
 import 'package:geolocator/geolocator.dart';
-import '../core/constants/app_constants.dart';
+import 'geofence_config_service.dart';
 
 class LocationTelemetry {
   final double latitude;
@@ -26,6 +26,9 @@ abstract class LocationService {
   Future<bool> checkPermission();
   Future<bool> requestPermission();
 
+  /// Current office geofence (set by the admin, read from Firestore).
+  GeofenceConfig get geofence;
+
   // Test simulation methods for evaluations and demo
   void setSimulatedDistanceMeters(double? meters);
   void setSimulatedMockLocation(bool isMock);
@@ -34,8 +37,15 @@ abstract class LocationService {
 }
 
 class GeoLocationService implements LocationService {
+  final GeofenceConfigService _geofenceConfig;
   double? _simulatedDistance;
   bool _simulatedMock = false;
+
+  GeoLocationService({required GeofenceConfigService geofenceConfig})
+      : _geofenceConfig = geofenceConfig;
+
+  @override
+  GeofenceConfig get geofence => _geofenceConfig.current;
 
   @override
   bool get isSimulatedMock => _simulatedMock;
@@ -72,11 +82,14 @@ class GeoLocationService implements LocationService {
 
   @override
   Future<LocationTelemetry> getCurrentTelemetry() async {
+    // Always measure against the latest geofence saved by the admin.
+    final fence = await _geofenceConfig.refresh();
+
     // If testing mock simulation is activated
     if (_simulatedMock) {
-      return const LocationTelemetry(
-        latitude: AppConstants.officeLatitude,
-        longitude: AppConstants.officeLongitude,
+      return LocationTelemetry(
+        latitude: fence.latitude,
+        longitude: fence.longitude,
         accuracyMeters: 5.0,
         distanceToOfficeMeters: 12.0,
         isInsideGeofence: true,
@@ -87,10 +100,10 @@ class GeoLocationService implements LocationService {
 
     if (_simulatedDistance != null) {
       final dist = _simulatedDistance!;
-      final inside = dist <= AppConstants.geofenceRadiusMeters;
+      final inside = dist <= fence.radiusMeters;
       return LocationTelemetry(
-        latitude: AppConstants.officeLatitude + (dist / 111000),
-        longitude: AppConstants.officeLongitude,
+        latitude: fence.latitude + (dist / 111000),
+        longitude: fence.longitude,
         accuracyMeters: 8.0,
         distanceToOfficeMeters: dist,
         isInsideGeofence: inside,
@@ -114,11 +127,11 @@ class GeoLocationService implements LocationService {
         final distance = Geolocator.distanceBetween(
           position.latitude,
           position.longitude,
-          AppConstants.officeLatitude,
-          AppConstants.officeLongitude,
+          fence.latitude,
+          fence.longitude,
         );
 
-        final isInside = distance <= AppConstants.geofenceRadiusMeters;
+        final isInside = distance <= fence.radiusMeters;
         final isMock = position.isMocked;
 
         return LocationTelemetry(
@@ -135,16 +148,17 @@ class GeoLocationService implements LocationService {
       }
     } catch (_) {}
 
-    // Default realistic mock for emulator / web
-    const defaultDistance = 35.0; // 35m inside office
-    return const LocationTelemetry(
-      latitude: AppConstants.officeLatitude,
-      longitude: AppConstants.officeLongitude,
+    // Default realistic mock for emulator / web (well inside the admin's radius)
+    final defaultDistance = fence.radiusMeters * 0.35;
+    return LocationTelemetry(
+      latitude: fence.latitude,
+      longitude: fence.longitude,
       accuracyMeters: 6.0,
       distanceToOfficeMeters: defaultDistance,
       isInsideGeofence: true,
       isMockLocation: false,
-      locationDescription: 'Inside office - 35 m from office',
+      locationDescription:
+          'Inside office - ${defaultDistance.toStringAsFixed(0)} m from office',
     );
   }
 }

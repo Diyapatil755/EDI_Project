@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_constants.dart';
-import '../../core/constants/app_spacing.dart';
-import '../../core/widgets/app_card.dart';
-import '../../core/widgets/status_badge.dart';
-import 'home_provider.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_spacing.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/status_badge.dart';
+import '../home_provider.dart';
 
 class GeofenceStatusCard extends StatelessWidget {
   final HomeProvider home;
@@ -59,7 +58,9 @@ class GeofenceStatusCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            'Target: VIT Pune Campus • Perimeter radius: ${AppConstants.geofenceRadiusMeters.toInt()} m',
+            home.geofence.isFromAdmin
+                ? 'Target: Office (set by admin) • Perimeter radius: ${home.geofence.radiusMeters.toStringAsFixed(0)} m'
+                : 'Target: Default office location • Perimeter radius: ${home.geofence.radiusMeters.toStringAsFixed(0)} m',
             style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
         ],

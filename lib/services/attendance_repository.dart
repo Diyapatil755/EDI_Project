@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../core/constants/app_constants.dart';
 import '../models/attendance_record.dart';
 import '../models/evidence_model.dart';
+import 'geofence_config_service.dart';
 import 'ledger_service.dart';
 
 abstract class AttendanceRepository {
@@ -20,6 +21,7 @@ abstract class AttendanceRepository {
 class FirebaseAttendanceRepository implements AttendanceRepository {
   final FirebaseFirestore _firestore;
   final LedgerService _ledgerService;
+  final GeofenceConfigService _geofenceConfig;
   final StreamController<AttendanceRecord?> _todayStreamController =
       StreamController<AttendanceRecord?>.broadcast();
 
@@ -31,8 +33,10 @@ class FirebaseAttendanceRepository implements AttendanceRepository {
   FirebaseAttendanceRepository({
     FirebaseFirestore? firestore,
     LedgerService? ledgerService,
+    required GeofenceConfigService geofenceConfig,
   })  : _firestore = firestore ?? FirebaseFirestore.instance,
-        _ledgerService = ledgerService ?? MockLedgerService() {
+        _ledgerService = ledgerService ?? MockLedgerService(),
+        _geofenceConfig = geofenceConfig {
     _initPersistenceAndSeed();
   }
 
@@ -156,13 +160,14 @@ class FirebaseAttendanceRepository implements AttendanceRepository {
       );
     }
 
-    // 3. Validate Geofence (Radius: 100 meters)
-    if (evidence.distanceToOfficeMeters > AppConstants.geofenceRadiusMeters) {
+    // 3. Validate Geofence (radius set by the admin in Firestore)
+    final fence = await _geofenceConfig.refresh();
+    if (evidence.distanceToOfficeMeters > fence.radiusMeters) {
       return ServerVerificationResult(
         isSuccess: false,
         status: ServerDecisionStatus.outsideGeofence,
         message:
-            'Outside office perimeter. You are ${evidence.distanceToOfficeMeters.toStringAsFixed(0)} m from office (limit: 100 m).',
+            'Outside office perimeter. You are ${evidence.distanceToOfficeMeters.toStringAsFixed(0)} m from office (limit: ${fence.radiusMeters.toStringAsFixed(0)} m).',
       );
     }
 

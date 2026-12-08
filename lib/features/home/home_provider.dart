@@ -4,6 +4,7 @@ import '../../models/attendance_record.dart';
 import '../../services/attendance_repository.dart';
 import '../../services/connectivity_service.dart';
 import '../../services/device_service.dart';
+import '../../services/geofence_config_service.dart';
 import '../../services/location_service.dart';
 
 class HomeProvider extends ChangeNotifier {
@@ -11,6 +12,7 @@ class HomeProvider extends ChangeNotifier {
   final LocationService _locationService;
   final ConnectivityService _connectivityService;
   final DeviceService _deviceService;
+  final GeofenceConfigService _geofenceConfig;
 
   AttendanceRecord? _todayRecord;
   LocationTelemetry? _currentLocation;
@@ -20,12 +22,14 @@ class HomeProvider extends ChangeNotifier {
   Timer? _workTimer;
   StreamSubscription? _connectivitySub;
   StreamSubscription? _todaySub;
+  StreamSubscription? _geofenceSub;
 
   HomeProvider(
     this._repository,
     this._locationService,
     this._connectivityService,
     this._deviceService,
+    this._geofenceConfig,
   ) {
     _init();
   }
@@ -37,6 +41,13 @@ class HomeProvider extends ChangeNotifier {
   int get syncedOfflineCount => _syncedOfflineCount;
   DeviceService get deviceService => _deviceService;
   LocationService get locationService => _locationService;
+
+  /// Office geofence currently in use (from the admin panel).
+  GeofenceConfig get geofence => _geofenceConfig.current;
+
+  /// Distances used by the demo simulation, scaled to the admin's radius.
+  double get simulatedInsideDistance => geofence.radiusMeters * 0.35;
+  double get simulatedOutsideDistance => geofence.radiusMeters + 40;
 
   bool get isCheckedIn =>
       _todayRecord != null && _todayRecord!.checkInTime != null;
@@ -60,6 +71,11 @@ class HomeProvider extends ChangeNotifier {
     notifyListeners();
 
     _isOnline = await _connectivityService.checkIsOnline();
+
+    // Live-update the geofence when the admin changes it.
+    _geofenceConfig.startListening();
+    _geofenceSub = _geofenceConfig.changes.listen((_) => refreshLocation());
+
     _currentLocation = await _locationService.getCurrentTelemetry();
     _todayRecord = await _repository.getTodayRecord();
 
@@ -102,7 +118,9 @@ class HomeProvider extends ChangeNotifier {
 
   // Simulation controls for evaluation
   void toggleGeofenceSimulation(bool inside) {
-    _locationService.setSimulatedDistanceMeters(inside ? 35.0 : 140.0);
+    _locationService.setSimulatedDistanceMeters(
+      inside ? simulatedInsideDistance : simulatedOutsideDistance,
+    );
     refreshLocation();
   }
 
@@ -121,6 +139,7 @@ class HomeProvider extends ChangeNotifier {
     _workTimer?.cancel();
     _connectivitySub?.cancel();
     _todaySub?.cancel();
+    _geofenceSub?.cancel();
     super.dispose();
   }
 }

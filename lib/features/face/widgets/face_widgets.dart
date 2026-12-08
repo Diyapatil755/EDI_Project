@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/widgets/app_banner.dart';
@@ -169,10 +170,12 @@ class ServerResultView extends StatelessWidget {
       type: AppBannerType.error,
       title: errorTitle,
       message: serverRes.message,
+      // Session expired -> let the user sign in again.
+      actionLabel: serverRes.status == ServerDecisionStatus.tokenExpired
+          ? 'Sign in again'
+          : null,
       onAction: serverRes.status == ServerDecisionStatus.tokenExpired
-          ? () => context.findAncestorWidgetOfExactType<AppAuthProvider>() != null
-              ? null
-              : null
+          ? () => context.read<AppAuthProvider>().logout()
           : null,
     );
   }

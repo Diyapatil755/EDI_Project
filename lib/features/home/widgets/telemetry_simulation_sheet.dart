@@ -34,9 +34,11 @@ class TelemetrySimulationSheet extends StatelessWidget {
           ListTile(
             dense: true,
             leading: const Icon(Icons.location_on_outlined),
-            title: const Text('Simulate Outside Geofence (140 m)'),
+            title: Text(
+              'Simulate Outside Geofence (${home.simulatedOutsideDistance.toStringAsFixed(0)} m)',
+            ),
             trailing: Switch(
-              value: (home.currentLocation?.distanceToOfficeMeters ?? 0) > 100,
+              value: !(home.currentLocation?.isInsideGeofence ?? true),
               onChanged: (val) {
                 home.toggleGeofenceSimulation(!val);
                 Navigator.pop(context);

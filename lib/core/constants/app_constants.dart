@@ -5,10 +5,17 @@ class AppConstants {
   static const String appName = 'Smart Attendance';
   static const String organizationName = 'VIT Pune Labs';
 
-  // Geofence configuration for VIT Pune campus
-  static const double officeLatitude = 18.4636;
-  static const double officeLongitude = 73.8682;
-  static const double geofenceRadiusMeters = 100.0;
+  // Geofence: the real values are set by the admin panel and read from
+  // Firestore `config/geofence` (fields: lat, lng, radius).
+  // See GeofenceConfigService.
+  static const String geofenceConfigCollection = 'config';
+  static const String geofenceConfigDocId = 'geofence';
+
+  // Fallback only: used until the admin's geofence is loaded, or if the
+  // admin has not saved one yet (VIT Pune campus).
+  static const double defaultOfficeLatitude = 18.4636;
+  static const double defaultOfficeLongitude = 73.8682;
+  static const double defaultGeofenceRadiusMeters = 100.0;
 
   // Shift timings
   static const String shiftStartTime = '09:30 AM';
