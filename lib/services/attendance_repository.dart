@@ -210,14 +210,32 @@ class FirebaseAttendanceRepository implements AttendanceRepository {
     }
 
     // 7. Legitimate Verified Check-in or Check-out
+    //
+    // The ledger only ever receives the caller's Firebase ID token — never
+    // a client-asserted uid or employee id. The relay (or, in mock mode,
+    // nothing real at all) is the only place identity is derived from it.
     final now = DateTime.now();
     final isCheckOut = _todayRecord != null && _todayRecord!.checkOutTime == null;
 
-    final ledgerHash = await _ledgerService.anchorAttendance(
-      uid: 'vit_emp_0417_uid',
-      timestamp: now,
-      type: isCheckOut ? 'CHECK_OUT' : 'CHECK_IN',
-    );
+    String? ledgerHash;
+    try {
+      ledgerHash = await _ledgerService.anchorAttendance(
+        idToken: evidence.idToken,
+        timestamp: now,
+        type: isCheckOut ? 'CHECK_OUT' : 'CHECK_IN',
+      );
+    } on LedgerException catch (e) {
+      // A same-day double check-in/out hits the contract's once-per-day
+      // guard (HTTP 409 / "AlreadyRecorded") — surface that distinctly
+      // instead of a generic failure.
+      return ServerVerificationResult(
+        isSuccess: false,
+        status: ServerDecisionStatus.verified,
+        message: e.statusCode == 409
+            ? 'Already anchored on-chain for today.'
+            : 'Verified, but could not anchor to the ledger: ${e.message}',
+      );
+    }
 
     if (isCheckOut) {
       final checkInTime = _todayRecord!.checkInTime ?? now.subtract(const Duration(hours: 8));
@@ -270,21 +288,28 @@ class FirebaseAttendanceRepository implements AttendanceRepository {
   Future<int> syncOfflinePendingRecords() async {
     if (_offlineQueue.isEmpty) return 0;
     final count = _offlineQueue.length;
+    // Anchor using the idToken from the evidence that was actually queued,
+    // not a different (possibly now-expired) one.
+    final pendingEvidence = _offlineQueue.last;
     _offlineQueue.clear();
 
     if (_todayRecord != null && _todayRecord!.isOfflineQueued) {
-      final hash = await _ledgerService.anchorAttendance(
-        uid: 'vit_emp_0417_uid',
-        timestamp: DateTime.now(),
-        type: 'CHECK_IN',
-      );
-      _todayRecord = _todayRecord!.copyWith(
-        isOfflineQueued: false,
-        isSynced: true,
-        ledgerHash: hash,
-        ledgerBlockNumber: 4892401,
-      );
-      _todayStreamController.add(_todayRecord);
+      try {
+        final hash = await _ledgerService.anchorAttendance(
+          idToken: pendingEvidence.idToken,
+          timestamp: DateTime.now(),
+          type: 'CHECK_IN',
+        );
+        _todayRecord = _todayRecord!.copyWith(
+          isOfflineQueued: false,
+          isSynced: true,
+          ledgerHash: hash,
+        );
+        _todayStreamController.add(_todayRecord);
+      } on LedgerException catch (_) {
+        // Leave isOfflineQueued true; the next sync attempt will retry.
+        return 0;
+      }
     }
     return count;
   }

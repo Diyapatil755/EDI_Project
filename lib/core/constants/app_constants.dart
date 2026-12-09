@@ -58,4 +58,24 @@ class AppConstants {
       'This account is registered on another device. Ask your admin to reset it.';
   static const String msgProfileMissing =
       'Your employee profile is not set up. Contact your administrator.';
+
+  // ---- Blockchain ledger configuration ----
+
+  /// true  -> MockLedgerService (fake SHA-256 hashes, no network calls,
+  ///          works offline — good for a demo with no relay running).
+  /// false -> RelayLedgerService, which calls the real relay-service and
+  ///          anchors attendance on Sepolia via Attendance.sol.
+  ///
+  /// Flip this to false only after:
+  ///  1. You've deployed blockchain/src/Attendance.sol (see its README).
+  ///  2. relay-service/.env has that contract's address + a funded
+  ///     relayer private key, and `npm start` runs without errors.
+  ///  3. [relayBaseUrl] below actually points at that running relay.
+  static const bool useMockLedger = true;
+
+  /// Where the relay-service is reachable from the app.
+  /// - Android emulator -> host machine: http://10.0.2.2:3000
+  /// - iOS simulator / web / desktop:    http://localhost:3000
+  /// - a physical device or deployed relay: its real https URL
+  static const String relayBaseUrl = 'http://10.0.2.2:3000';
 }

@@ -45,7 +45,10 @@ class SmartAttendanceApp extends StatelessWidget {
     final geofenceConfig = GeofenceConfigService();
     final locationService = GeoLocationService(geofenceConfig: geofenceConfig);
     final faceService = CameraMlKitFaceLivenessService();
-    final ledgerService = MockLedgerService();
+    // Swap to the real relay once it's deployed — see AppConstants.useMockLedger.
+    final LedgerService ledgerService = AppConstants.useMockLedger
+        ? MockLedgerService()
+        : RelayLedgerService(baseUrl: AppConstants.relayBaseUrl);
     final connectivityService = AppConnectivityService();
     final attendanceRepo = FirebaseAttendanceRepository(
       ledgerService: ledgerService,

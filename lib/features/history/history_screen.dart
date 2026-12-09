@@ -229,12 +229,17 @@ class HistoryScreen extends StatelessWidget {
                       'Ledger Anchor Verification',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                     ),
-                    const StatusBadge(label: 'Immutable Block', type: StatusBadgeType.success),
+                    StatusBadge(
+                      label: (tx?.isConfirmed ?? true) ? 'Immutable Block' : 'Pending',
+                      type: (tx?.isConfirmed ?? true)
+                          ? StatusBadgeType.success
+                          : StatusBadgeType.warning,
+                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 const Text(
-                  'Cryptographic proof anchored to team blockchain ledger.',
+                  'Cryptographic proof anchored to the Attendance.sol contract.',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -248,11 +253,21 @@ class HistoryScreen extends StatelessWidget {
                 else ...[
                   _ledgerDetailItem('Transaction Hash', record.ledgerHash ?? '--'),
                   const Divider(height: AppSpacing.md),
-                  _ledgerDetailItem('Network', tx?.network ?? 'Polygon zkEVM Testnet'),
+                  _ledgerDetailItem('Network', tx?.network ?? 'Ethereum Sepolia'),
                   const Divider(height: AppSpacing.md),
-                  _ledgerDetailItem('Block Number', '#${record.ledgerBlockNumber ?? 4891102}'),
+                  _ledgerDetailItem(
+                    'Block Number',
+                    tx != null
+                        ? '#${tx.blockNumber}'
+                        : (record.ledgerBlockNumber != null
+                            ? '#${record.ledgerBlockNumber}'
+                            : '--'),
+                  ),
                   const Divider(height: AppSpacing.md),
-                  _ledgerDetailItem('Merkle Root', tx?.merkleRoot ?? '0x9a8f4c...'),
+                  _ledgerDetailItem(
+                    'Confirmations',
+                    tx != null ? tx.confirmations.toString() : '--',
+                  ),
                 ],
                 const SizedBox(height: AppSpacing.lg),
                 SizedBox(

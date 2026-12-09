@@ -41,6 +41,7 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   connectivity_plus: ^6.1.0
   crypto: ^3.0.3
+  http: ^1.2.2
   google_fonts: ^6.2.1
   intl: ^0.19.0
   provider: ^6.1.2
@@ -79,7 +80,7 @@ flutter:
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 
-  # For details regarding adding assets from package dependencies, see
+  # For details regarding assets from package dependencies, see
   # https://flutter.dev/to/asset-from-package
 
   # To add custom fonts to your application, add a fonts section here,
