@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../models/attendance_record.dart';
 import '../../services/attendance_repository.dart';
@@ -12,12 +13,21 @@ class HistoryProvider extends ChangeNotifier {
   String? _error;
   LedgerTransactionDetails? _inspectedTx;
   bool _isLoadingTx = false;
+  StreamSubscription<void>? _changesSub;
 
   HistoryProvider(
     this._repository,
     this._ledgerService,
   ) {
+    // Reload after every new check-in/out, offline sync, or user change.
+    _changesSub = _repository.recordsChanged.listen((_) => loadHistory());
     loadHistory();
+  }
+
+  @override
+  void dispose() {
+    _changesSub?.cancel();
+    super.dispose();
   }
 
   List<AttendanceRecord> get records => _records;

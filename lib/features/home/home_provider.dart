@@ -100,6 +100,9 @@ class HomeProvider extends ChangeNotifier {
 
     _isLoading = false;
     notifyListeners();
+
+    // Flush anything marked offline earlier in this session.
+    if (_isOnline) _syncPendingOffline();
   }
 
   Future<void> refreshLocation() async {
