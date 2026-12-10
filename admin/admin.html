@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Panel</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 16px; }
+    #map { height: 500px; margin: 12px 0; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    button { padding: 8px 14px; cursor: pointer; }
+    section { margin-top: 32px; border-top: 1px solid #ddd; padding-top: 12px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; font-size: 14px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
+    th { background: #f4f4f4; }
+    td.num { text-align: right; }
+    .muted { color: #777; }
+    .msg { margin-top: 8px; font-size: 14px; white-space: pre-wrap; }
+    .msg.err { color: #b00020; }
+    .st-on_time { color: #1b7f3b; } .st-late { color: #b26a00; }
+    .st-half_day { color: #8a2be2; } .st-absent { color: #b00020; }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <h2 style="margin:0">Office Geofence</h2>
+    <button id="logout">Logout</button>
+  </div>
+
+  <div id="map"></div>
+
+  <div class="row">
+    <label>Radius (m): <input id="radius" type="range" min="20" max="1000" value="100"></label>
+    <span id="rval">100</span>
+    <button id="myLoc">Use my location</button>
+    <button id="save">Save Geofence</button>
+  </div>
+
+  <section>
+    <h2 style="margin:0">Daily Attendance Log</h2>
+    <div class="row" style="margin-top:8px">
+      <label>Date: <input id="dayPick" type="date"></label>
+      <button id="loadDay">Load</button>
+      <span id="daySummary" class="muted"></span>
+    </div>
+    <div id="dayMsg" class="msg"></div>
+    <table id="dayTable" hidden>
+      <thead><tr>
+        <th>Name</th><th>Email</th><th>Check-in</th><th>Check-out</th>
+        <th>Status</th><th>Hours</th><th>Distance (m)</th><th>Device</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 style="margin:0">Monthly Report</h2>
+    <div class="row" style="margin-top:8px">
+      <label>Month: <input id="monthPick" type="month"></label>
+      <button id="loadMonth">Load</button>
+      <button id="exportCsv" disabled>Export CSV</button>
+    </div>
+    <div id="monthMsg" class="msg"></div>
+    <table id="monthTable" hidden>
+      <thead><tr>
+        <th>Name</th><th>Email</th><th>Employee ID</th><th>Days present</th>
+        <th>Late</th><th>Half day</th><th>Total hours</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, serverTimestamp,
+             collection, collectionGroup, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+    const firebaseConfig = {
+        apiKey: "AIzaSyB3ugtSjVcwUAaXjsf53GE95cop5qN0H-Y",
+        authDomain: "attendance-demo-1317e.firebaseapp.com",
+        projectId: "attendance-demo-1317e",
+        storageBucket: "attendance-demo-1317e.firebasestorage.app",
+        messagingSenderId: "576338515275",
+        appId: "1:576338515275:web:1c5b70c2c5c66a63f2c4ce",
+        measurementId: "G-K0KZM6SLN1"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Route guard
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) { location.href = "login.html"; return; }
+      const snap = await getDoc(doc(db, "Admin", user.uid));
+      if (!snap.exists()) { await signOut(auth); location.href = "login.html"; return; }
+      loadExisting();
+      initReports();
+    });
+
+    const map = L.map("map").setView([18.5204, 73.8567], 15);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    const radiusEl = document.getElementById("radius");
+    const rvalEl = document.getElementById("rval");
+    let marker = null, circle = null;
+
+    function draw(latlng, r) {
+      if (marker) map.removeLayer(marker);
+      if (circle) map.removeLayer(circle);
+      marker = L.marker(latlng).addTo(map);
+      circle = L.circle(latlng, { radius: r }).addTo(map);
+    }
+
+    map.on("click", (e) => draw(e.latlng, +radiusEl.value));
+
+    radiusEl.oninput = () => {
+      rvalEl.textContent = radiusEl.value;
+      if (circle) circle.setRadius(+radiusEl.value);
+    };
+
+    document.getElementById("myLoc").onclick = () => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const ll = [pos.coords.latitude, pos.coords.longitude];
+          draw(ll, +radiusEl.value);
+          map.setView(ll, 18);
+        },
+        (err) => alert("Location error: " + err.message)
+      );
+    };
+
+    document.getElementById("save").onclick = async () => {
+      if (!marker) return alert("Click the map to set the office location first.");
+      const { lat, lng } = marker.getLatLng();
+      try {
+        await setDoc(doc(db, "config", "geofence"), {
+          lat, lng, radius: +radiusEl.value,
+          updatedBy: auth.currentUser.uid,
+          updatedAt: serverTimestamp()
+        });
+        alert("Saved.");
+      } catch (e) {
+        alert("Save failed: " + e.code);
+      }
+    };
+
+    async function loadExisting() {
+      const s = await getDoc(doc(db, "config", "geofence"));
+      if (s.exists()) {
+        const { lat, lng, radius: r } = s.data();
+        radiusEl.value = r; rvalEl.textContent = r;
+        draw([lat, lng], r);
+        map.setView([lat, lng], 17);
+      }
+    }
+
+    // ------------------------------------------------------------ reports
+    // Records live at attendance/{uid}/records/{yyyy-MM-dd}; each has a
+    // "date" field equal to the doc id, so a collection-group query on
+    // "records" filtered by date returns every employee's records.
+
+    const $ = (id) => document.getElementById(id);
+    const pad = (n) => String(n).padStart(2, "0");
+    const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fmtTime = (ts) => ts && ts.toDate
+      ? ts.toDate().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    const STATUS_LABEL = { on_time: "On time", late: "Late", half_day: "Half day", absent: "Absent" };
+
+    let employees = null;          // Map uid -> { name, email, employeeId }
+    let monthRows = [];            // last loaded monthly report, for CSV
+    let monthKey = "";
+
+    async function loadEmployees() {
+      if (employees) return employees;
+      const snap = await getDocs(collection(db, "employees"));
+      employees = new Map();
+      snap.forEach((d) => {
+        const e = d.data();
+        employees.set(d.id, {
+          name: e.fullName || e.name || "",
+          email: e.email || "",
+          employeeId: e.employeeId || "",
+        });
+      });
+      return employees;
+    }
+
+    const empOf = (uid) => employees.get(uid) || { name: "(unknown)", email: uid, employeeId: "" };
+    const uidOf = (recDoc) => recDoc.ref.parent.parent.id;
+
+    function workMinutes(r) {
+      if (typeof r.totalWorkMinutes === "number") return r.totalWorkMinutes;
+      if (r.checkIn?.toDate && r.checkOut?.toDate)
+        return Math.round((r.checkOut.toDate() - r.checkIn.toDate()) / 60000);
+      return 0;
+    }
+
+    function showError(el, e) {
+      el.className = "msg err";
+      let text = "Error: " + (e.code || "") + " " + (e.message || e);
+      if (e.code === "failed-precondition")
+        text += "\n\nA Firestore index is required. Open the link above (also in the " +
+                "browser console) or see the setup notes, then retry after it finishes building.";
+      el.innerHTML = esc(text).replace(/(https:\/\/\S+)/g, '<a href="$1" target="_blank">$1</a>');
+      console.error(e);
+    }
+
+    function initReports() {
+      const now = new Date();
+      $("dayPick").value = ymd(now);
+      $("monthPick").value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+      $("loadDay").onclick = loadDay;
+      $("loadMonth").onclick = loadMonth;
+      $("exportCsv").onclick = exportCsv;
+      loadDay();
+    }
+
+    async function loadDay() {
+      const day = $("dayPick").value;
+      const msg = $("dayMsg"), table = $("dayTable"), body = table.querySelector("tbody");
+      if (!day) return;
+      msg.className = "msg"; msg.textContent = "Loading…"; table.hidden = true;
+      try {
+        await loadEmployees();
+        const snap = await getDocs(query(collectionGroup(db, "records"), where("date", "==", day)));
+        const seen = new Set();
+        const rows = [];
+        snap.forEach((d) => {
+          const uid = uidOf(d);
+          seen.add(uid);
+          rows.push({ uid, ...d.data() });
+        });
+        // Employees with no record that day are listed as absent.
+        for (const uid of employees.keys())
+          if (!seen.has(uid)) rows.push({ uid, status: "absent" });
+
+        rows.sort((a, b) => empOf(a.uid).name.localeCompare(empOf(b.uid).name));
+        body.innerHTML = rows.map((r) => {
+          const e = empOf(r.uid);
+          const mins = workMinutes(r);
+          const dist = [r.distanceMeters, r.checkOutDistanceMeters]
+            .filter((v) => typeof v === "number").map((v) => Math.round(v)).join(" / ");
+          const dev = [...new Set([r.deviceId, r.checkOutDeviceId].filter(Boolean))].join(" / ");
+          return `<tr>
+            <td>${esc(e.name)}</td><td>${esc(e.email)}</td>
+            <td>${esc(fmtTime(r.checkIn))}</td>
+            <td>${esc(fmtTime(r.checkOut)) || (r.checkIn ? '<span class="muted">—</span>' : "")}</td>
+            <td class="st-${esc(r.status)}">${esc(STATUS_LABEL[r.status] || r.status || "")}</td>
+            <td class="num">${mins ? (mins / 60).toFixed(2) : ""}</td>
+            <td class="num">${esc(dist)}</td>
+            <td>${esc(dev)}</td></tr>`;
+        }).join("");
+        table.hidden = rows.length === 0;
+        $("daySummary").textContent = `${snap.size} present / ${employees.size} employees`;
+        msg.textContent = rows.length ? "" : "No employees or records found.";
+      } catch (e) { showError(msg, e); }
+    }
+
+    async function loadMonth() {
+      const m = $("monthPick").value;      // "yyyy-MM"
+      const msg = $("monthMsg"), table = $("monthTable"), body = table.querySelector("tbody");
+      if (!m) return;
+      msg.className = "msg"; msg.textContent = "Loading…"; table.hidden = true;
+      $("exportCsv").disabled = true;
+      try {
+        await loadEmployees();
+        // yyyy-MM-dd strings sort lexically, so a string range covers the month.
+        const snap = await getDocs(query(collectionGroup(db, "records"),
+          where("date", ">=", `${m}-01`), where("date", "<=", `${m}-31`)));
+
+        const totals = new Map();
+        for (const uid of employees.keys())
+          totals.set(uid, { present: 0, late: 0, halfDay: 0, minutes: 0 });
+        snap.forEach((d) => {
+          const uid = uidOf(d), r = d.data();
+          if (!totals.has(uid)) totals.set(uid, { present: 0, late: 0, halfDay: 0, minutes: 0 });
+          const t = totals.get(uid);
+          t.present++;
+          if (r.status === "late") t.late++;
+          if (r.status === "half_day") t.halfDay++;
+          t.minutes += workMinutes(r);
+        });
+
+        monthKey = m;
+        monthRows = [...totals].map(([uid, t]) => ({ uid, ...empOf(uid), ...t,
+          hours: (t.minutes / 60).toFixed(2) }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+        body.innerHTML = monthRows.map((r) => `<tr>
+          <td>${esc(r.name)}</td><td>${esc(r.email)}</td><td>${esc(r.employeeId)}</td>
+          <td class="num">${r.present}</td><td class="num">${r.late}</td>
+          <td class="num">${r.halfDay}</td><td class="num">${r.hours}</td></tr>`).join("");
+        table.hidden = monthRows.length === 0;
+        $("exportCsv").disabled = monthRows.length === 0;
+        msg.textContent = monthRows.length ? `${snap.size} records in ${m}.` : "No data for this month.";
+      } catch (e) { showError(msg, e); }
+    }
+
+    function exportCsv() {
+      const cell = (v) => {
+        const t = String(v ?? "");
+        return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+      };
+      const lines = [["Name", "Email", "Employee ID", "UID", "Days present", "Late", "Half day", "Total hours"]]
+        .concat(monthRows.map((r) => [r.name, r.email, r.employeeId, r.uid, r.present, r.late, r.halfDay, r.hours]))
+        .map((row) => row.map(cell).join(","));
+      // BOM so Excel opens UTF-8 names correctly.
+      const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `attendance-report-${monthKey}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    document.getElementById("logout").onclick = () =>
+      signOut(auth).then(() => location.href = "login.html");
+  </script>
+</body>
+</html>
