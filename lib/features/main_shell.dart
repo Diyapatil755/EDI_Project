@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
+import 'package:provider/provider.dart';
+import 'face/face_attendance_provider.dart';
 import 'face/face_attendance_screen.dart';
 import 'history/history_screen.dart';
 import 'home/home_screen.dart';
@@ -15,7 +17,13 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
 
+  static const int _faceTabIndex = 1;
+
   void _navigateToTab(int index) {
+    if (_currentIndex == _faceTabIndex && index != _faceTabIndex) {
+      // Leaving the face screen: stop any running liveness camera stream.
+      context.read<FaceAttendanceProvider>().onScreenHidden();
+    }
     setState(() {
       _currentIndex = index;
     });

@@ -32,7 +32,7 @@ class FaceAttendanceProvider extends ChangeNotifier {
     message: 'Press Start to begin biometric verification',
   );
   ServerVerificationResult? _serverResponse;
-  LivenessChallenge _currentChallenge = LivenessChallenge.standardChallenges().first;
+  LivenessChallenge _currentChallenge = _randomChallenge();
   bool _isCameraReady = false;
   StreamSubscription? _livenessSub;
 
@@ -78,6 +78,14 @@ class FaceAttendanceProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  static final Random _rng = Random.secure();
+
+  static LivenessChallenge _randomChallenge() {
+    final all = LivenessChallenge.standardChallenges();
+    return all[_rng.nextInt(all.length)];
+  }
+
+  /// Debug override from the app-bar menu; applies to the next attempt.
   void selectChallenge(LivenessChallenge challenge) {
     _currentChallenge = challenge;
     notifyListeners();
@@ -145,8 +153,17 @@ class FaceAttendanceProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Called when the face screen is no longer visible: stops the camera
+  /// stream if a liveness challenge is still running.
+  Future<void> onScreenHidden() async {
+    if (_flowStep == VerificationFlowStep.faceChallenge) {
+      await resetVerification();
+    }
+  }
+
   Future<void> resetVerification() async {
     await _faceService.cancelLivenessSession();
+    _currentChallenge = _randomChallenge();
     _flowStep = VerificationFlowStep.ready;
     _serverResponse = null;
     _livenessResult = const LivenessDetectionResult(
